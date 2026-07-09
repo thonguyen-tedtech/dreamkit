@@ -1,0 +1,267 @@
+openapi: 3.0.3
+info:
+  title: dreamkit-api — Products (005-product-crud-rbac)
+  version: 0.1.0
+  description: |
+    Product catalog API with **public read** and **admin-only write** operations.
+
+    **Interactive docs**: `GET /api/docs` (Swagger UI)
+    **Live OpenAPI**: `GET /api/docs-json`
+
+    Related: feature 004 documents the full API surface; this contract scopes to product CRUD + RBAC.
+
+servers:
+  - url: http://localhost:8000/api
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT from POST /auth/login (Authorization header)
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: HttpOnly JWT cookie set by POST /auth/login
+
+  schemas:
+    CreateProductDto:
+      type: object
+      required:
+        - name
+        - price
+        - category
+        - colors
+        - primaryColor
+        - image
+        - collar
+        - type
+      properties:
+        name:
+          type: string
+          example: 'Set quần áo bóng đá Concept Da Nang Storm Green'
+        price: { type: number, minimum: 0, example: 210000 }
+        category: { type: string, example: 'Set quần áo bóng đá' }
+        colors:
+          type: array
+          items: { type: string }
+          example: ['green', 'black']
+        primaryColor: { type: string, example: 'green' }
+        image:
+          type: string
+          example: '/uploads/2025/11/STORM-GREEN-300x300.jpg'
+        collar:
+          type: string
+          enum: [regular, polo]
+        type:
+          type: string
+          enum: [set, jersey, polo-shirt]
+        isNew: { type: boolean, example: true }
+        stock: { type: integer, minimum: 0, example: 50 }
+
+    UpdateProductDto:
+      type: object
+      properties:
+        name: { type: string }
+        price: { type: number, minimum: 0 }
+        category: { type: string }
+        colors:
+          type: array
+          items: { type: string }
+        primaryColor: { type: string }
+        image: { type: string }
+        collar:
+          type: string
+          enum: [regular, polo]
+        type:
+          type: string
+          enum: [set, jersey, polo-shirt]
+        isNew: { type: boolean }
+        stock: { type: integer, minimum: 0 }
+
+    Product:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        price: { type: number }
+        category: { type: string }
+        colors:
+          type: array
+          items: { type: string }
+        primaryColor: { type: string }
+        image: { type: string }
+        collar:
+          type: string
+          enum: [regular, polo]
+        type:
+          type: string
+          enum: [set, jersey, polo-shirt]
+        isNew: { type: boolean }
+        stock: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ErrorMessage:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        message: { type: string }
+        error: { type: string }
+
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer, minimum: 1, example: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100, example: 20 }
+        total: { type: integer, minimum: 0, example: 16 }
+        totalPages: { type: integer, minimum: 0, example: 1 }
+
+    PaginatedProductsResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+paths:
+  /products:
+    get:
+      tags: [Products]
+      summary: List products (public, paginated)
+      description: |
+        Returns catalog products in pages. No authentication required.
+        Defaults: `page=1`, `limit=20`. Maximum `limit=100`.
+      security: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1, example: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20, example: 20 }
+      responses:
+        '200':
+          description: Paginated product list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductsResponse'
+        '400':
+          description: Invalid pagination parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+    post:
+      tags: [Products]
+      summary: Create product (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductDto'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          description: Missing or invalid JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+        '403':
+          description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+
+  /products/{id}:
+    get:
+      tags: [Products]
+      summary: Get product by id (public)
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, example: 507f1f77bcf86cd799439011 }
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+    patch:
+      tags: [Products]
+      summary: Update product (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductDto'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '404':
+          description: Not found
+    delete:
+      tags: [Products]
+      summary: Delete product (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '404':
+          description: Not found

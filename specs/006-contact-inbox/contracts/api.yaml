@@ -1,0 +1,220 @@
+openapi: 3.0.3
+info:
+  title: dreamkit-api — Contacts (006-contact-inbox)
+  version: 0.1.0
+  description: |
+    Contact inbox API with **public submission** and **admin-only** list/detail/status operations.
+
+    **Interactive docs**: `GET /api/docs` (Swagger UI)
+    **Live OpenAPI**: `GET /api/docs-json`
+
+    Related: feature 004 documents the full API surface; this contract scopes to the contact inbox.
+
+servers:
+  - url: http://localhost:8000/api
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT from POST /auth/login (Authorization header)
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: HttpOnly JWT cookie set by POST /auth/login
+
+  schemas:
+    CreateContactDto:
+      type: object
+      required: [name, email, message]
+      properties:
+        name: { type: string, maxLength: 100, example: 'Jane Doe' }
+        email: { type: string, format: email, example: 'jane.doe@example.com' }
+        phone: { type: string, maxLength: 30, example: '+1-555-0100' }
+        message:
+          type: string
+          maxLength: 2000
+          example: 'Hi, do you have this jersey in size M?'
+
+    ContactSubmissionResponse:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id: { type: string, example: '507f1f77bcf86cd799439011' }
+        createdAt: { type: string, format: date-time }
+
+    UpdateContactStatusDto:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [unread, read]
+          example: read
+
+    Contact:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        message: { type: string }
+        status:
+          type: string
+          enum: [unread, read]
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ErrorMessage:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        message: { type: string }
+        error: { type: string }
+
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer, minimum: 1, example: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100, example: 20 }
+        total: { type: integer, minimum: 0, example: 1 }
+        totalPages: { type: integer, minimum: 0, example: 1 }
+
+    PaginatedContactsResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+paths:
+  /contacts:
+    post:
+      tags: [Contacts]
+      summary: Submit a contact message (public)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactDto'
+      responses:
+        '201':
+          description: Contact message received
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactSubmissionResponse'
+        '400':
+          description: Validation error (missing/invalid fields)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+    get:
+      tags: [Contacts]
+      summary: List contact messages (admin, paginated)
+      description: |
+        Returns contact inbox entries newest first. Defaults: `page=1`, `limit=20`. Maximum `limit=100`.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1, example: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20, example: 20 }
+      responses:
+        '200':
+          description: Paginated contact list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContactsResponse'
+        '401':
+          description: Missing or invalid JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+        '403':
+          description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+
+  /contacts/{id}:
+    get:
+      tags: [Contacts]
+      summary: Get contact message by id (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, example: 507f1f77bcf86cd799439011 }
+      responses:
+        '200':
+          description: Contact details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Invalid id format
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '404':
+          description: Not found
+
+  /contacts/{id}/status:
+    patch:
+      tags: [Contacts]
+      summary: Update contact message status (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateContactStatusDto'
+      responses:
+        '200':
+          description: Updated contact (idempotent when already in the target status)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Invalid id format or status value
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '404':
+          description: Not found

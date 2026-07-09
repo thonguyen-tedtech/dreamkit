@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Edit",
+      "Write",
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(node:*)",
+      "Bash(prisma:*)",
+      "Bash(mongosh:*)",
+      "Bash(git:*)",
+      "Bash(docker:*)",
+      "Bash(pwsh*)"
+    ]
+  }
+}

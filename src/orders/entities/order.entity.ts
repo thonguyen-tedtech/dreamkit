@@ -1,0 +1,36 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument, Types } from 'mongoose';
+import { OrderStatus } from '../../common/enums/order-status.enum';
+
+@Schema({ _id: true })
+export class OrderItem {
+  @Prop({ type: Types.ObjectId, ref: 'Product', required: true })
+  product: Types.ObjectId;
+
+  @Prop({ required: true })
+  quantity: number;
+
+  @Prop({ required: true })
+  unitPrice: number;
+}
+
+export const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
+
+export type OrderDocument = HydratedDocument<Order>;
+
+@Schema({ timestamps: true })
+export class Order {
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  user: Types.ObjectId;
+
+  @Prop({ type: [OrderItemSchema], default: [] })
+  items: OrderItem[];
+
+  @Prop({ enum: OrderStatus, default: OrderStatus.PENDING })
+  status: OrderStatus;
+
+  @Prop({ required: true, default: 0 })
+  totalAmount: number;
+}
+
+export const OrderSchema = SchemaFactory.createForClass(Order);
