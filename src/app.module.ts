@@ -9,6 +9,8 @@ import { UsersModule } from './users/users.module';
 import { ProductsModule } from './products/products.module';
 import { OrdersModule } from './orders/orders.module';
 import { ContactsModule } from './contacts/contacts.module';
+import { DiscountCodesModule } from './discount-codes/discount-codes.module';
+import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { ContactsModule } from './contacts/contacts.module';
     ProductsModule,
     OrdersModule,
     ContactsModule,
+    DiscountCodesModule,
+    UploadsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

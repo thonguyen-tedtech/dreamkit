@@ -3,19 +3,17 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsEnum,
-  IsMongoId,
+  IsEmail,
+  IsNumber,
   IsOptional,
+  IsString,
+  MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
-import { OrderStatus } from '../../common/enums/order-status.enum';
 import { CreateOrderItemDto } from './create-order-item.dto';
 
 export class CreateOrderDto {
-  @ApiProperty({ example: '507f1f77bcf86cd799439011' })
-  @IsMongoId()
-  userId: string;
-
   @ApiProperty({ type: [CreateOrderItemDto] })
   @IsArray()
   @ArrayMinSize(1)
@@ -23,8 +21,59 @@ export class CreateOrderDto {
   @Type(() => CreateOrderItemDto)
   items: CreateOrderItemDto[];
 
-  @ApiPropertyOptional({ enum: OrderStatus, example: OrderStatus.PENDING })
-  @IsEnum(OrderStatus)
+  @ApiPropertyOptional({
+    example: 20000,
+    minimum: 0,
+    description:
+      'Flat amount subtracted from the line-item sum. Rejected if it exceeds that sum.',
+  })
   @IsOptional()
-  status?: OrderStatus;
+  @IsNumber()
+  @Min(0)
+  discount?: number;
+
+  @ApiPropertyOptional({
+    example: 'SUMMER10',
+    maxLength: 50,
+    description:
+      'Must be an active discount code whose minimum order total the order meets.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  discountCode?: string;
+
+  @ApiPropertyOptional({
+    example: 'Jane Doe',
+    maxLength: 100,
+    description: 'Required when no authenticated session is present.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+
+  @ApiPropertyOptional({
+    example: '+1-555-0100',
+    maxLength: 30,
+    description: 'Required when no authenticated session is present.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'jane.doe@example.com' })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @ApiPropertyOptional({
+    example: 'Leave at front desk',
+    maxLength: 2000,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
 }

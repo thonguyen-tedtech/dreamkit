@@ -1,4 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { randomUUID } from 'node:crypto';
 import { HydratedDocument, Types } from 'mongoose';
 import { OrderStatus } from '../../common/enums/order-status.enum';
 
@@ -20,8 +21,8 @@ export type OrderDocument = HydratedDocument<Order>;
 
 @Schema({ timestamps: true })
 export class Order {
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
-  user: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'User', required: false })
+  user?: Types.ObjectId;
 
   @Prop({ type: [OrderItemSchema], default: [] })
   items: OrderItem[];
@@ -31,6 +32,30 @@ export class Order {
 
   @Prop({ required: true, default: 0 })
   totalAmount: number;
+
+  @Prop({ default: 0 })
+  discount: number;
+
+  @Prop()
+  discountCode?: string;
+
+  @Prop()
+  discountPercent?: number;
+
+  @Prop({ required: true, unique: true, default: () => randomUUID() })
+  hash: string;
+
+  @Prop()
+  name?: string;
+
+  @Prop()
+  phone?: string;
+
+  @Prop()
+  email?: string;
+
+  @Prop()
+  note?: string;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

@@ -5,9 +5,10 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { OrderStatus } from '../common/enums/order-status.enum';
+import { UserRole } from '../common/enums/user-role.enum';
+import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { ProductsService } from '../products/products.service';
-import { UsersService } from '../users/users.service';
+import { UserDocument } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { Order, OrderDocument, OrderItem } from './entities/order.entity';
@@ -17,15 +18,22 @@ export class OrdersService {
   constructor(
     @InjectModel(Order.name)
     private readonly orderModel: Model<OrderDocument>,
-    private readonly usersService: UsersService,
     private readonly productsService: ProductsService,
+    private readonly discountCodesService: DiscountCodesService,
   ) {}
 
-  async create(createOrderDto: CreateOrderDto): Promise<OrderDocument> {
-    await this.usersService.findEntityById(createOrderDto.userId);
+  async create(
+    createOrderDto: CreateOrderDto,
+    currentUser?: UserDocument,
+  ): Promise<OrderDocument> {
+    if (!currentUser && (!createOrderDto.name || !createOrderDto.phone)) {
+      throw new BadRequestException(
+        'name and phone are required for a guest order',
+      );
+    }
 
     const items: OrderItem[] = [];
-    let totalAmount = 0;
+    let lineItemSum = 0;
 
     for (const itemDto of createOrderDto.items) {
       const product = await this.productsService.findOne(itemDto.productId);
@@ -41,7 +49,7 @@ export class OrdersService {
       });
 
       const unitPrice = product.price;
-      totalAmount += unitPrice * itemDto.quantity;
+      lineItemSum += unitPrice * itemDto.quantity;
 
       items.push({
         product: product._id,
@@ -50,33 +58,81 @@ export class OrdersService {
       });
     }
 
+    let afterPercent = lineItemSum;
+    let discountCode: string | undefined;
+    let discountPercent: number | undefined;
+
+    if (createOrderDto.discountCode) {
+      const resolved = await this.discountCodesService.resolveForCheckout(
+        createOrderDto.discountCode,
+        lineItemSum,
+      );
+      discountCode = resolved.code;
+      discountPercent = resolved.percent;
+      afterPercent = lineItemSum - lineItemSum * (resolved.percent / 100);
+    }
+
+    const discount = createOrderDto.discount ?? 0;
+
+    if (discount > afterPercent) {
+      throw new BadRequestException(
+        'discount cannot exceed the line-item total',
+      );
+    }
+
     const order = new this.orderModel({
-      user: createOrderDto.userId,
+      user: currentUser?._id,
       items,
-      totalAmount,
-      status: createOrderDto.status ?? OrderStatus.PENDING,
+      totalAmount: afterPercent - discount,
+      discount,
+      discountCode,
+      discountPercent,
+      name: createOrderDto.name,
+      phone: createOrderDto.phone,
+      email: createOrderDto.email,
+      note: createOrderDto.note,
     });
 
     const saved = await order.save();
     return saved.populate(['user', 'items.product']);
   }
 
-  async findAll(): Promise<OrderDocument[]> {
+  async findAll(currentUser: UserDocument): Promise<OrderDocument[]> {
+    const filter =
+      currentUser.role === UserRole.Admin ? {} : { user: currentUser._id };
+
     return this.orderModel
-      .find()
+      .find(filter)
       .populate(['user', 'items.product'])
       .sort({ createdAt: -1 })
       .exec();
   }
 
-  async findOne(id: string): Promise<OrderDocument> {
+  async findOne(id: string, currentUser: UserDocument): Promise<OrderDocument> {
     const order = await this.orderModel
       .findById(id)
       .populate(['user', 'items.product'])
       .exec();
 
-    if (!order) {
+    if (
+      !order ||
+      (currentUser.role !== UserRole.Admin &&
+        order.user?.toString() !== currentUser._id.toString())
+    ) {
       throw new NotFoundException(`Order with id "${id}" not found`);
+    }
+
+    return order;
+  }
+
+  async findByHash(hash: string): Promise<OrderDocument> {
+    const order = await this.orderModel
+      .findOne({ hash })
+      .populate(['user', 'items.product'])
+      .exec();
+
+    if (!order) {
+      throw new NotFoundException(`Order with hash "${hash}" not found`);
     }
 
     return order;
