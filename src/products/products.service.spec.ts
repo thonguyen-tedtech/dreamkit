@@ -1,9 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
+import { Types } from 'mongoose';
 import { ProductCollar } from '../common/enums/product-collar.enum';
 import { ProductType } from '../common/enums/product-type.enum';
 import { CreateProductDto } from './dto/create-product.dto';
+import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
 import { ProductsService } from './products.service';
 
@@ -31,6 +33,7 @@ describe('ProductsService', () => {
   const mockProductModel = Object.assign(
     jest.fn().mockImplementation((dto: CreateProductDto) => ({
       ...dto,
+      _id: savedProduct._id,
       save: jest.fn().mockResolvedValue(savedProduct),
     })),
     {
@@ -43,8 +46,19 @@ describe('ProductsService', () => {
     },
   );
 
+  const mockProductImageModel = {
+    find: jest.fn(),
+    deleteMany: jest
+      .fn()
+      .mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) }),
+    insertMany: jest.fn().mockResolvedValue([]),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockProductImageModel.deleteMany.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(undefined),
+    });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -52,6 +66,10 @@ describe('ProductsService', () => {
         {
           provide: getModelToken(Product.name),
           useValue: mockProductModel,
+        },
+        {
+          provide: getModelToken(ProductImage.name),
+          useValue: mockProductImageModel,
         },
       ],
     }).compile();
@@ -64,6 +82,41 @@ describe('ProductsService', () => {
       const result = await service.create(createDto);
 
       expect(result).toEqual(savedProduct);
+    });
+
+    it('creates product images when images are provided', async () => {
+      await service.create({
+        ...createDto,
+        images: [
+          { url: '/uploads/green-1.jpg', color: 'green', position: 0 },
+          { url: '/uploads/black-1.jpg', color: 'black' },
+        ],
+      });
+
+      expect(mockProductImageModel.deleteMany).toHaveBeenCalledWith({
+        product: savedProduct._id,
+      });
+      expect(mockProductImageModel.insertMany).toHaveBeenCalledWith([
+        {
+          product: savedProduct._id,
+          url: '/uploads/green-1.jpg',
+          color: 'green',
+          position: 0,
+        },
+        {
+          product: savedProduct._id,
+          url: '/uploads/black-1.jpg',
+          color: 'black',
+          position: 1,
+        },
+      ]);
+    });
+
+    it('does not touch product images when none are provided', async () => {
+      await service.create(createDto);
+
+      expect(mockProductImageModel.deleteMany).not.toHaveBeenCalled();
+      expect(mockProductImageModel.insertMany).not.toHaveBeenCalled();
     });
   });
 
@@ -157,6 +210,39 @@ describe('ProductsService', () => {
 
       expect(result.name).toBe('Updated');
     });
+
+    it('replaces product images when images are provided', async () => {
+      mockProductModel.findByIdAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(savedProduct),
+      });
+
+      await service.update('507f1f77bcf86cd799439011', {
+        images: [{ url: '/uploads/new.jpg', color: 'red', position: 0 }],
+      });
+
+      expect(mockProductImageModel.deleteMany).toHaveBeenCalledWith({
+        product: savedProduct._id,
+      });
+      expect(mockProductImageModel.insertMany).toHaveBeenCalledWith([
+        {
+          product: savedProduct._id,
+          url: '/uploads/new.jpg',
+          color: 'red',
+          position: 0,
+        },
+      ]);
+    });
+
+    it('does not touch product images when images are not provided', async () => {
+      mockProductModel.findByIdAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(savedProduct),
+      });
+
+      await service.update('507f1f77bcf86cd799439011', { name: 'Updated' });
+
+      expect(mockProductImageModel.deleteMany).not.toHaveBeenCalled();
+      expect(mockProductImageModel.insertMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('remove', () => {
@@ -178,6 +264,30 @@ describe('ProductsService', () => {
       await expect(
         service.remove('507f1f77bcf86cd799439011'),
       ).resolves.toBeUndefined();
+      expect(mockProductImageModel.deleteMany).toHaveBeenCalledWith({
+        product: new Types.ObjectId('507f1f77bcf86cd799439011'),
+      });
+    });
+  });
+
+  describe('findImagesByProduct', () => {
+    it('returns images sorted by position', async () => {
+      const images = [{ url: '/uploads/a.jpg', color: 'green', position: 0 }];
+      const chain = {
+        sort: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(images),
+      };
+      mockProductImageModel.find.mockReturnValue(chain);
+
+      const result = await service.findImagesByProduct(
+        '507f1f77bcf86cd799439011',
+      );
+
+      expect(mockProductImageModel.find).toHaveBeenCalledWith({
+        product: new Types.ObjectId('507f1f77bcf86cd799439011'),
+      });
+      expect(chain.sort).toHaveBeenCalledWith({ position: 1 });
+      expect(result).toEqual(images);
     });
   });
 });

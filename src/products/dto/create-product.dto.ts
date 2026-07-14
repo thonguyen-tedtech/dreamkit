@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   IsArray,
@@ -10,9 +11,11 @@ import {
   IsOptional,
   IsString,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { ProductCollar } from '../../common/enums/product-collar.enum';
 import { ProductType } from '../../common/enums/product-type.enum';
+import { ProductImageDto } from './product-image.dto';
 
 export class CreateProductDto {
   @ApiProperty({
@@ -66,4 +69,11 @@ export class CreateProductDto {
   @Min(0)
   @IsOptional()
   stock?: number;
+
+  @ApiPropertyOptional({ type: [ProductImageDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductImageDto)
+  images?: ProductImageDto[];
 }
