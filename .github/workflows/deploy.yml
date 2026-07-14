@@ -1,0 +1,52 @@
+name: Deploy NestJS to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: ${{ secrets.EC2_SSH_PORT || 22 }}
+
+          script: |
+            cd ${{ secrets.EC2_APP_DIR }}
+
+            echo "Pull latest source..."
+            git fetch origin
+            git reset --hard origin/main
+
+            echo "Install dependencies..."
+            npm ci
+
+            echo "Build..."
+            npm run build
+
+            echo "Restart PM2..."
+            pm2 reload ecosystem.config.js || pm2 start ecosystem.config.js
+
+            pm2 save
