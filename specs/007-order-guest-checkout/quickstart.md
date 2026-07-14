@@ -39,17 +39,17 @@ npm run test:e2e
 ```bash
 curl -s -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"email\":\"jane.doe@example.com\",\"note\":\"Leave at front desk\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"email\":\"jane.doe@example.com\",\"note\":\"Leave at front desk\",\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
-**Expected**: `201`. Response includes `user: null`, a non-empty `hash` (UUID), and the submitted `name`/`phone`/`email`/`note`. Save the `hash` for step 6.
+**Expected**: `201`. Response includes `user: null`, a non-empty `hash` (UUID), the submitted `name`/`phone`/`email`/`note`, `paymentMethod: "cash"`, and `isPaid: false`. Save the `hash` for step 6.
 
 ### 3. Guest checkout rejected without name/phone
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"jane.doe@example.com\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"email\":\"jane.doe@example.com\",\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
 **Expected**: `400` (missing `name` and `phone`, both required when no JWT is present).
@@ -63,7 +63,7 @@ curl -s -c cookies.txt -X POST http://localhost:8000/api/auth/login \
 
 curl -s -b cookies.txt -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"paymentMethod\":\"bank\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
 **Expected**: `201`; response `user` is populated with the logged-in member's account — no `name`/`phone`/`email` required, and there is no `userId` field to supply in the body at all.
@@ -73,11 +73,11 @@ curl -s -b cookies.txt -X POST http://localhost:8000/api/orders \
 ```bash
 curl -s -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discount\":10000,\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discount\":10000,\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 
 curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discount\":999999999,\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discount\":999999999,\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
 **Expected**: First call `201` with `totalAmount` reduced by `10000`; second call `400`.
@@ -119,13 +119,13 @@ curl -s -o /dev/null -w "%{http_code}" -b cookies.txt -X PATCH http://localhost:
 
 ```bash
 curl -s -b admin-cookies.txt -X PATCH http://localhost:8000/api/orders/<ORDER_ID> \
-  -H "Content-Type: application/json" -d "{\"status\":\"confirmed\"}"
+  -H "Content-Type: application/json" -d "{\"status\":\"confirmed\",\"isPaid\":true,\"paymentMethod\":\"bank\"}"
 
 curl -s -o /dev/null -w "%{http_code}" -b admin-cookies.txt -X DELETE http://localhost:8000/api/orders/<ORDER_ID>
 curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/api/orders/track/<HASH_OF_DELETED_ORDER>
 ```
 
-**Expected**: `PATCH` `200` with `status: "confirmed"`; `DELETE` `204`; subsequent hash tracking of the deleted order returns `404`.
+**Expected**: `PATCH` `200` with `status: "confirmed"`, `isPaid: true`, `paymentMethod: "bank"`; `DELETE` `204`; subsequent hash tracking of the deleted order returns `404`.
 
 ### 10. Swagger UI
 

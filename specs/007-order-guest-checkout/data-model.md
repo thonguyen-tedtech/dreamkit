@@ -14,6 +14,8 @@ MongoDB collection via Mongoose `Order` schema (`src/orders/entities/order.entit
 | `status` | enum `OrderStatus` | yes | Unchanged; default `pending` |
 | `totalAmount` | number | yes | Payable total = line-item sum − `discount` (behavior change, see below) |
 | `discount` | number | no | Flat amount subtracted from the line-item sum; default `0` |
+| `paymentMethod` | enum `PaymentMethod` (`bank` \| `cash`) | yes | Selected at checkout via `CreateOrderDto`; admin-editable via `PATCH /orders/:id` |
+| `isPaid` | boolean | yes | Defaults to `false`; only settable via `PATCH /orders/:id` (admin), never on create |
 | `hash` | string | yes | System-generated unique tracking reference (UUID v4); immutable; not caller-settable |
 | `name` | string | no | Guest contact name; required at the DTO layer only when `user` is absent |
 | `phone` | string | no | Guest contact phone; required at the DTO layer only when `user` is absent |
@@ -21,6 +23,18 @@ MongoDB collection via Mongoose `Order` schema (`src/orders/entities/order.entit
 | `note` | string | no | Free-text note; no functional effect |
 | `createdAt` | Date | auto | Unchanged |
 | `updatedAt` | Date | auto | Unchanged |
+
+## Entity: OrderItem
+
+Embedded subdocument on `Order.items` (`src/orders/entities/order.entity.ts`).
+
+| Field | Type | Required | Description |
+|-------|------|----------|--------------|
+| `product` | ObjectId (ref `Product`) | yes | Populated on read |
+| `quantity` | number | yes | `>= 1` |
+| `unitPrice` | number | yes | Snapshot of `Product.price` at order time |
+| `color` | string | yes | Selected variant color; free text, not validated against `Product.colors` |
+| `size` | string | yes | Selected variant size; free text (no product-level size catalog exists) |
 
 ### Behavior change: `totalAmount`
 
@@ -30,7 +44,8 @@ Previously `totalAmount` was the raw sum of `unitPrice * quantity` across line i
 
 `userId` is **removed** from `CreateOrderDto` — ownership is derived from the JWT (see Ownership resolution below), never from the request body (FR-011).
 
-- `items`: unchanged (`@ArrayMinSize(1)`, nested `CreateOrderItemDto` validation).
+- `items`: unchanged (`@ArrayMinSize(1)`, nested `CreateOrderItemDto` validation). Each item requires `color` (`@IsString() @MaxLength(50)`) and `size` (`@IsString() @MaxLength(20)`) in addition to `productId`/`quantity`.
+- `paymentMethod`: required, `@IsEnum(PaymentMethod)` (`bank` | `cash`).
 - `status`: unchanged, optional enum.
 - `discount`: optional number, `@IsOptional() @IsNumber() @Min(0)`; service rejects (`400`) if it exceeds the computed line-item sum.
 - `name`: `@IsOptional() @IsString() @MaxLength(100)` — shape-validated when present; requiredness is enforced in the service, not here (see below).
@@ -50,7 +65,10 @@ Previously `totalAmount` was the raw sum of `unitPrice * quantity` across line i
 - `user`: `required: false` (changed from `true`); `ref: 'User'`.
 - `hash`: `required: true, unique: true`, `default: () => randomUUID()` (from `node:crypto`).
 - `discount`: `default: 0`.
+- `paymentMethod`: `enum: PaymentMethod, required: true`.
+- `isPaid`: `default: false`.
 - `name`, `phone`, `email`, `note`: no `required` — schema stays permissive; the guest-vs-account-linked requiredness rule lives in `OrdersService.create` (research.md R5), not the schema or the DTO.
+- `OrderItem.color`, `OrderItem.size`: `required: true` on the embedded subdocument schema.
 
 ### Indexes
 
@@ -99,7 +117,8 @@ No new entities are introduced; this feature only extends the existing `Order` e
   "email": "jane.doe@example.com",
   "note": "Leave at front desk",
   "discount": 20000,
-  "items": [{ "productId": "507f1f77bcf86cd799439011", "quantity": 2 }]
+  "paymentMethod": "cash",
+  "items": [{ "productId": "507f1f77bcf86cd799439011", "quantity": 2, "color": "black", "size": "M" }]
 }
 ```
 
@@ -107,7 +126,8 @@ No new entities are introduced; this feature only extends the existing `Order` e
 
 ```json
 {
-  "items": [{ "productId": "507f1f77bcf86cd799439011", "quantity": 1 }]
+  "paymentMethod": "bank",
+  "items": [{ "productId": "507f1f77bcf86cd799439011", "quantity": 1, "color": "black", "size": "M" }]
 }
 ```
 
@@ -124,7 +144,9 @@ No new entities are introduced; this feature only extends the existing `Order` e
   "note": "Leave at front desk",
   "discount": 20000,
   "totalAmount": 130000,
-  "items": [ { "product": { "...": "..." }, "quantity": 2, "unitPrice": 75000 } ],
+  "paymentMethod": "cash",
+  "isPaid": false,
+  "items": [ { "product": { "...": "..." }, "quantity": 2, "unitPrice": 75000, "color": "black", "size": "M" } ],
   "status": "pending",
   "createdAt": "...",
   "updatedAt": "..."

@@ -55,6 +55,8 @@ export class OrdersService {
         product: product._id,
         quantity: itemDto.quantity,
         unitPrice,
+        color: itemDto.color,
+        size: itemDto.size,
       });
     }
 
@@ -87,6 +89,7 @@ export class OrdersService {
       discount,
       discountCode,
       discountPercent,
+      paymentMethod: createOrderDto.paymentMethod,
       name: createOrderDto.name,
       phone: createOrderDto.phone,
       email: createOrderDto.email,

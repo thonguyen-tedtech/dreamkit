@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrderStatus } from '../common/enums/order-status.enum';
+import { PaymentMethod } from '../common/enums/payment-method.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { ProductsService } from '../products/products.service';
@@ -39,7 +40,8 @@ describe('OrdersService', () => {
   const guestDto: CreateOrderDto = {
     name: 'Jane Doe',
     phone: '+1-555-0100',
-    items: [{ productId: 'product-1', quantity: 2 }],
+    paymentMethod: PaymentMethod.Cash,
+    items: [{ productId: 'product-1', quantity: 2, color: 'black', size: 'M' }],
   };
 
   let savedOrder: Record<string, unknown>;
@@ -127,7 +129,10 @@ describe('OrdersService', () => {
     });
 
     it('creates a member order linked to currentUser without requiring guest fields', async () => {
-      await service.create({ items: guestDto.items }, memberUser);
+      await service.create(
+        { items: guestDto.items, paymentMethod: guestDto.paymentMethod },
+        memberUser,
+      );
 
       expect(mockOrderModel).toHaveBeenCalledWith(
         expect.objectContaining({ user: memberUser._id }),

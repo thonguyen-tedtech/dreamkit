@@ -15,7 +15,9 @@ info:
     - `PATCH /orders/{id}` and `DELETE /orders/{id}` require the `admin` role.
 
     Every order carries a system-generated tracking reference (`hash`), an optional flat
-    `discount`, an optional `note`, and guest contact fields (`name`, `phone`, `email`).
+    `discount`, an optional `note`, guest contact fields (`name`, `phone`, `email`), a
+    required `paymentMethod` (`bank` | `cash`), and an admin-settable `isPaid` flag (defaults
+    `false`). Each line item requires a `color` and `size` in addition to `productId`/`quantity`.
 
     **Interactive docs**: `GET /api/docs` (Swagger UI)
     **Live OpenAPI**: `GET /api/docs-json`
@@ -39,14 +41,16 @@ components:
   schemas:
     CreateOrderItemDto:
       type: object
-      required: [productId, quantity]
+      required: [productId, quantity, color, size]
       properties:
         productId: { type: string, example: '507f1f77bcf86cd799439011' }
         quantity: { type: integer, minimum: 1, example: 2 }
+        color: { type: string, maxLength: 50, example: 'black' }
+        size: { type: string, maxLength: 20, example: 'M' }
 
     CreateOrderDto:
       type: object
-      required: [items]
+      required: [items, paymentMethod]
       description: |
         No `userId` field — order ownership comes from the caller's JWT (Authorization header
         or cookie), if any. `name` and `phone` are required when no JWT is present (guest
@@ -57,6 +61,10 @@ components:
           minItems: 1
           items:
             $ref: '#/components/schemas/CreateOrderItemDto'
+        paymentMethod:
+          type: string
+          enum: [bank, cash]
+          example: cash
         status:
           type: string
           enum: [pending, confirmed, shipped, delivered, cancelled]
@@ -91,6 +99,12 @@ components:
         status:
           type: string
           enum: [pending, confirmed, shipped, delivered, cancelled]
+        paymentMethod:
+          type: string
+          enum: [bank, cash]
+        isPaid:
+          type: boolean
+          example: true
 
     OrderItem:
       type: object
@@ -98,6 +112,8 @@ components:
         product: { type: object, description: 'Populated Product document' }
         quantity: { type: integer }
         unitPrice: { type: number }
+        color: { type: string, example: 'black' }
+        size: { type: string, example: 'M' }
 
     Order:
       type: object
@@ -123,6 +139,12 @@ components:
           type: number
           description: Payable amount after discount (line-item sum minus discount).
         discount: { type: number }
+        paymentMethod:
+          type: string
+          enum: [bank, cash]
+        isPaid:
+          type: boolean
+          description: Defaults to false; set by an admin via PATCH /orders/{id}.
         name: { type: string, nullable: true }
         phone: { type: string, nullable: true }
         email: { type: string, nullable: true }
@@ -251,7 +273,7 @@ paths:
             to a different account. The two cases are indistinguishable by design.
     patch:
       tags: [Orders]
-      summary: Update order status (admin only)
+      summary: Update order status, payment method, and paid flag (admin only)
       security:
         - bearerAuth: []
         - cookieAuth: []

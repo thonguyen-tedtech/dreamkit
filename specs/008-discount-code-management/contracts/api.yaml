@@ -253,7 +253,9 @@ paths:
         Changes from feature 007: `status` is no longer an accepted field (every order
         starts `pending`). New optional `discountCode` field — if supplied, it must match
         an active `DiscountCode` and the order's line-item total must meet its
-        `minOrderTotal`, or the request is rejected with `400`.
+        `minOrderTotal`, or the request is rejected with `400`. Also requires `paymentMethod`
+        and, per item, `color`/`size` — see 007-order-guest-checkout/contracts/api.yaml for
+        the full, current `CreateOrderDto`/`CreateOrderItemDto` shape.
       security: []
       requestBody:
         required: true
@@ -261,17 +263,23 @@ paths:
           application/json:
             schema:
               type: object
-              required: [items]
+              required: [items, paymentMethod]
               properties:
                 items:
                   type: array
                   minItems: 1
                   items:
                     type: object
-                    required: [productId, quantity]
+                    required: [productId, quantity, color, size]
                     properties:
                       productId: { type: string }
                       quantity: { type: integer, minimum: 1 }
+                      color: { type: string, maxLength: 50, example: 'black' }
+                      size: { type: string, maxLength: 20, example: 'M' }
+                paymentMethod:
+                  type: string
+                  enum: [bank, cash]
+                  example: cash
                 discount:
                   type: number
                   minimum: 0

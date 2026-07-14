@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
 import { HydratedDocument, Types } from 'mongoose';
 import { OrderStatus } from '../../common/enums/order-status.enum';
+import { PaymentMethod } from '../../common/enums/payment-method.enum';
 
 @Schema({ _id: true })
 export class OrderItem {
@@ -13,6 +14,12 @@ export class OrderItem {
 
   @Prop({ required: true })
   unitPrice: number;
+
+  @Prop({ required: true })
+  color: string;
+
+  @Prop({ required: true })
+  size: string;
 }
 
 export const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
@@ -41,6 +48,12 @@ export class Order {
 
   @Prop()
   discountPercent?: number;
+
+  @Prop({ enum: PaymentMethod, required: true })
+  paymentMethod: PaymentMethod;
+
+  @Prop({ default: false })
+  isPaid: boolean;
 
   @Prop({ required: true, unique: true, default: () => randomUUID() })
   hash: string;

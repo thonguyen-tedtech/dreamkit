@@ -69,17 +69,17 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/api/discount-codes
 ```bash
 curl -s -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"summer10\",\"items\":[{\"productId\":\"<PRODUCT_ID_PRICE_250000>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"summer10\",\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID_PRICE_250000>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
-**Expected**: `201`; `totalAmount` is 90% of the line-item sum; response includes `discountCode: "SUMMER10"` and `discountPercent: 10`.
+**Expected**: `201`; `totalAmount` is 90% of the line-item sum; response includes `discountCode: "SUMMER10"`, `discountPercent: 10`, `paymentMethod: "cash"`, and `isPaid: false`.
 
 ### 6. Order below minOrderTotal rejected
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"summer10\",\"items\":[{\"productId\":\"<CHEAP_PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"summer10\",\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<CHEAP_PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
 **Expected**: `400` (line-item total below the code's `minOrderTotal`).
@@ -89,7 +89,7 @@ curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/orders 
 ```bash
 curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"NOPE\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"NOPE\",\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
 Then deactivate the code and retry:
@@ -100,7 +100,7 @@ curl -s -b admin-cookies.txt -X PATCH http://localhost:8000/api/discount-codes/<
 
 curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"summer10\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"discountCode\":\"summer10\",\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
 **Expected**: Both `400`.
@@ -110,7 +110,7 @@ curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/orders 
 ```bash
 curl -s -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"status\":\"delivered\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1}]}"
+  -d "{\"name\":\"Jane Doe\",\"phone\":\"+1-555-0100\",\"status\":\"delivered\",\"paymentMethod\":\"cash\",\"items\":[{\"productId\":\"<PRODUCT_ID>\",\"quantity\":1,\"color\":\"black\",\"size\":\"M\"}]}"
 ```
 
 **Expected**: `400` (unknown field, rejected by the global `ValidationPipe`'s `forbidNonWhitelisted`) — since `CreateOrderDto` no longer declares `status`.

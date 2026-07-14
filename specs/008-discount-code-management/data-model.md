@@ -132,9 +132,14 @@ Stored `code` becomes `"SUMMER10"`.
   "name": "Jane Doe",
   "phone": "+1-555-0100",
   "discountCode": "summer10",
-  "items": [{ "productId": "507f1f77bcf86cd799439011", "quantity": 2 }]
+  "paymentMethod": "cash",
+  "items": [{ "productId": "507f1f77bcf86cd799439011", "quantity": 2, "color": "black", "size": "M" }]
 }
 ```
+
+> `paymentMethod` and per-item `color`/`size` are a later, unplanned extension of the
+> `Order`/`OrderItem` entity — see 007-order-guest-checkout/data-model.md for their full
+> field definitions.
 
 ### Order read response (new fields highlighted)
 
@@ -146,7 +151,9 @@ Stored `code` becomes `"SUMMER10"`.
   "discountPercent": 10,
   "discount": 0,
   "totalAmount": 180000,
+  "paymentMethod": "cash",
+  "isPaid": false,
   "status": "pending",
-  "items": [ { "product": { "...": "..." }, "quantity": 2, "unitPrice": 100000 } ]
+  "items": [ { "product": { "...": "..." }, "quantity": 2, "unitPrice": 100000, "color": "black", "size": "M" } ]
 }
 ```
