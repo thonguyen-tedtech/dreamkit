@@ -1,4 +1,4 @@
-name: Deploy NestJS to EC2
+name: Deploy NestJS
 
 on:
   push:
@@ -10,43 +10,55 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Install
         run: npm ci
 
-      - name: Build project
+      - name: Build
         run: npm run build
 
-      - name: Deploy to EC2
+      - name: Remove dev dependencies
+        run: rm -rf node_modules
+
+      - name: Create deploy package
+        run: |
+          tar -czf deploy.tar.gz \
+            dist \
+            package.json \
+            package-lock.json \
+            ecosystem.config.js
+
+      - name: Copy to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "deploy.tar.gz"
+          target: ${{ secrets.EC2_APP_DIR }}
+
+      - name: Deploy
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
+          username: ${{ secrets.EC2_USER}}
           key: ${{ secrets.EC2_SSH_KEY }}
-          port: ${{ secrets.EC2_SSH_PORT || 22 }}
-
           script: |
             cd ${{ secrets.EC2_APP_DIR }}
 
-            echo "Pull latest source..."
-            git fetch origin
-            git reset --hard origin/main
+            tar -xzf deploy.tar.gz
+            rm deploy.tar.gz
 
-            echo "Install dependencies..."
-            npm ci
+            npm ci --omit=dev
 
-            echo "Build..."
-            npm run build
-
-            echo "Restart PM2..."
             pm2 reload ecosystem.config.js || pm2 start ecosystem.config.js
 
             pm2 save
