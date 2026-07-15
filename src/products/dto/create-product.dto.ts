@@ -76,4 +76,22 @@ export class CreateProductDto {
   @ValidateNested({ each: true })
   @Type(() => ProductImageDto)
   images?: ProductImageDto[];
+
+  @ApiPropertyOptional({ example: 'Storm Collection' })
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  collectionName?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: [
+      '/uploads/2025/11/STORM-COLLECTION-1.jpg',
+      '/uploads/2025/11/STORM-COLLECTION-2.jpg',
+    ],
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  collectionImages?: string[];
 }

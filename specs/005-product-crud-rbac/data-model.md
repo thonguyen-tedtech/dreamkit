@@ -19,6 +19,8 @@ MongoDB collection via Mongoose `Product` schema (`src/products/entities/product
 | `type` | enum | yes | no | `set` \| `jersey` \| `polo-shirt` |
 | `isNew` | boolean | no | no | New-arrival flag (default `false`) |
 | `stock` | number | yes | no | Inventory count (default `0`) |
+| `collectionName` | string | no | no | Name of the product collection/lookbook this item belongs to |
+| `collectionImages` | string[] | no | no | Image URLs/paths for the collection (default `[]`) |
 | `createdAt` | Date | auto | no | Timestamp |
 | `updatedAt` | Date | auto | no | Timestamp |
 

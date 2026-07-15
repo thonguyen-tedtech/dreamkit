@@ -84,6 +84,21 @@ describe('ProductsService', () => {
       expect(result).toEqual(savedProduct);
     });
 
+    it('passes collection fields through to the product model', async () => {
+      await service.create({
+        ...createDto,
+        collectionName: 'Storm Collection',
+        collectionImages: ['/uploads/storm-1.jpg', '/uploads/storm-2.jpg'],
+      });
+
+      expect(mockProductModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          collectionName: 'Storm Collection',
+          collectionImages: ['/uploads/storm-1.jpg', '/uploads/storm-2.jpg'],
+        }),
+      );
+    });
+
     it('creates product images when images are provided', async () => {
       await service.create({
         ...createDto,

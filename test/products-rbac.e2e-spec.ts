@@ -185,6 +185,27 @@ describe('Products RBAC (e2e)', () => {
       .expect(201);
   });
 
+  it('POST /api/products accepts collectionName and collectionImages', async () => {
+    const token = await loginAdmin(app);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/products')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...productPayload,
+        collectionName: 'Storm Collection',
+        collectionImages: ['/uploads/storm-1.jpg', '/uploads/storm-2.jpg'],
+      })
+      .expect(201);
+
+    const product = response.body as Record<string, unknown>;
+    expect(product.collectionName).toBe('Storm Collection');
+    expect(product.collectionImages).toEqual([
+      '/uploads/storm-1.jpg',
+      '/uploads/storm-2.jpg',
+    ]);
+  });
+
   it('POST /api/products with non-admin token returns 403', async () => {
     const token = await loginRegularUser(app);
     expect(token).toBeDefined();

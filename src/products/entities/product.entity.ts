@@ -36,6 +36,12 @@ export class Product {
 
   @Prop({ required: true, default: 0 })
   stock: number;
+
+  @Prop()
+  collectionName?: string;
+
+  @Prop({ type: [String], default: [] })
+  collectionImages: string[];
 }
 
 export const ProductSchema = SchemaFactory.createForClass(Product);
