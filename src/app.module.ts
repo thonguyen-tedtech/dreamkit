@@ -11,6 +11,7 @@ import { OrdersModule } from './orders/orders.module';
 import { ContactsModule } from './contacts/contacts.module';
 import { DiscountCodesModule } from './discount-codes/discount-codes.module';
 import { UploadsModule } from './uploads/uploads.module';
+import { RedisModule } from './redis/redis.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { UploadsModule } from './uploads/uploads.module';
         ),
       }),
     }),
+    RedisModule,
     AuthModule,
     UsersModule,
     ProductsModule,

@@ -13,7 +13,6 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ProductCollar } from '../../common/enums/product-collar.enum';
 import { ProductType } from '../../common/enums/product-type.enum';
 import { ProductImageDto } from './product-image.dto';
 
@@ -50,10 +49,6 @@ export class CreateProductDto {
   @IsString()
   @IsNotEmpty()
   image: string;
-
-  @ApiProperty({ enum: ProductCollar, example: ProductCollar.Regular })
-  @IsEnum(ProductCollar)
-  collar: ProductCollar;
 
   @ApiProperty({ enum: ProductType, example: ProductType.Set })
   @IsEnum(ProductType)
@@ -94,4 +89,12 @@ export class CreateProductDto {
   @IsString({ each: true })
   @IsOptional()
   collectionImages?: string[];
+
+  @ApiPropertyOptional({
+    example: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  videoUrl?: string;
 }

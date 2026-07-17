@@ -1,13 +1,19 @@
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { ProductCollar } from '../common/enums/product-collar.enum';
 import { ProductType } from '../common/enums/product-type.enum';
+import { RedisService } from '../redis/redis.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
 import { ProductsService } from './products.service';
+
+const withToJSON = <T extends object>(doc: T) => ({
+  ...doc,
+  toJSON: () => ({ ...doc }),
+});
 
 describe('ProductsService', () => {
   let service: ProductsService;
@@ -19,7 +25,6 @@ describe('ProductsService', () => {
     colors: ['green'],
     primaryColor: 'green',
     image: '/uploads/test.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     stock: 10,
   };
@@ -54,11 +59,31 @@ describe('ProductsService', () => {
     insertMany: jest.fn().mockResolvedValue([]),
   };
 
+  const mockRedisService = {
+    getJson: jest.fn(),
+    mgetJson: jest.fn(),
+    setJson: jest.fn().mockResolvedValue(undefined),
+    del: jest.fn().mockResolvedValue(undefined),
+    deleteByPrefix: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const mockConfigService = {
+    get: jest.fn().mockReturnValue('300'),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     mockProductImageModel.deleteMany.mockReturnValue({
       exec: jest.fn().mockResolvedValue(undefined),
     });
+    mockRedisService.getJson.mockResolvedValue(null);
+    mockRedisService.mgetJson.mockImplementation((keys: string[]) =>
+      Promise.resolve(keys.map(() => null)),
+    );
+    mockRedisService.setJson.mockResolvedValue(undefined);
+    mockRedisService.del.mockResolvedValue(undefined);
+    mockRedisService.deleteByPrefix.mockResolvedValue(undefined);
+    mockConfigService.get.mockReturnValue('300');
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -70,6 +95,14 @@ describe('ProductsService', () => {
         {
           provide: getModelToken(ProductImage.name),
           useValue: mockProductImageModel,
+        },
+        {
+          provide: RedisService,
+          useValue: mockRedisService,
+        },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
       ],
     }).compile();
@@ -133,6 +166,14 @@ describe('ProductsService', () => {
       expect(mockProductImageModel.deleteMany).not.toHaveBeenCalled();
       expect(mockProductImageModel.insertMany).not.toHaveBeenCalled();
     });
+
+    it('invalidates the list cache after creating a product', async () => {
+      await service.create(createDto);
+
+      expect(mockRedisService.deleteByPrefix).toHaveBeenCalledWith(
+        'products:list:',
+      );
+    });
   });
 
   describe('findAll', () => {
@@ -141,7 +182,7 @@ describe('ProductsService', () => {
         sort: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         limit: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue([savedProduct]),
+        exec: jest.fn().mockResolvedValue([withToJSON(savedProduct)]),
       };
       mockProductModel.find.mockReturnValue(chain);
       mockProductModel.countDocuments.mockReturnValue({
@@ -179,6 +220,46 @@ describe('ProductsService', () => {
       expect(chain.limit).toHaveBeenCalledWith(20);
       expect(result.meta.totalPages).toBe(0);
     });
+
+    it('returns the cached result without querying the database on a cache hit', async () => {
+      const cached = {
+        data: [savedProduct],
+        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      };
+      mockRedisService.getJson.mockResolvedValue(cached);
+
+      const result = await service.findAll({ page: 1, limit: 20 });
+
+      expect(mockRedisService.getJson).toHaveBeenCalledWith(
+        'products:list:1:20',
+      );
+      expect(mockProductModel.find).not.toHaveBeenCalled();
+      expect(result).toEqual(cached);
+    });
+
+    it('caches the result after querying the database', async () => {
+      const chain = {
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([withToJSON(savedProduct)]),
+      };
+      mockProductModel.find.mockReturnValue(chain);
+      mockProductModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(1),
+      });
+
+      await service.findAll({ page: 1, limit: 20 });
+
+      expect(mockRedisService.setJson).toHaveBeenCalledWith(
+        'products:list:1:20',
+        {
+          data: [savedProduct],
+          meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        },
+        300,
+      );
+    });
   });
 
   describe('findOne', () => {
@@ -212,6 +293,9 @@ describe('ProductsService', () => {
       await expect(
         service.update('507f1f77bcf86cd799439011', { name: 'Updated' }),
       ).rejects.toThrow(NotFoundException);
+
+      expect(mockRedisService.deleteByPrefix).not.toHaveBeenCalled();
+      expect(mockRedisService.del).not.toHaveBeenCalled();
     });
 
     it('updates product when id exists', async () => {
@@ -258,6 +342,21 @@ describe('ProductsService', () => {
       expect(mockProductImageModel.deleteMany).not.toHaveBeenCalled();
       expect(mockProductImageModel.insertMany).not.toHaveBeenCalled();
     });
+
+    it('invalidates the list cache and the product image cache', async () => {
+      mockProductModel.findByIdAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(savedProduct),
+      });
+
+      await service.update('507f1f77bcf86cd799439011', { name: 'Updated' });
+
+      expect(mockRedisService.deleteByPrefix).toHaveBeenCalledWith(
+        'products:list:',
+      );
+      expect(mockRedisService.del).toHaveBeenCalledWith(
+        'products:images:507f1f77bcf86cd799439011',
+      );
+    });
   });
 
   describe('remove', () => {
@@ -269,6 +368,9 @@ describe('ProductsService', () => {
       await expect(service.remove('507f1f77bcf86cd799439011')).rejects.toThrow(
         NotFoundException,
       );
+
+      expect(mockRedisService.deleteByPrefix).not.toHaveBeenCalled();
+      expect(mockRedisService.del).not.toHaveBeenCalled();
     });
 
     it('removes product when id exists', async () => {
@@ -283,14 +385,29 @@ describe('ProductsService', () => {
         product: new Types.ObjectId('507f1f77bcf86cd799439011'),
       });
     });
+
+    it('invalidates the list cache and the product image cache', async () => {
+      mockProductModel.findByIdAndDelete.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(savedProduct),
+      });
+
+      await service.remove('507f1f77bcf86cd799439011');
+
+      expect(mockRedisService.deleteByPrefix).toHaveBeenCalledWith(
+        'products:list:',
+      );
+      expect(mockRedisService.del).toHaveBeenCalledWith(
+        'products:images:507f1f77bcf86cd799439011',
+      );
+    });
   });
 
   describe('findImagesByProduct', () => {
     it('returns images sorted by position', async () => {
-      const images = [{ url: '/uploads/a.jpg', color: 'green', position: 0 }];
+      const image = { url: '/uploads/a.jpg', color: 'green', position: 0 };
       const chain = {
         sort: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(images),
+        exec: jest.fn().mockResolvedValue([withToJSON(image)]),
       };
       mockProductImageModel.find.mockReturnValue(chain);
 
@@ -302,7 +419,128 @@ describe('ProductsService', () => {
         product: new Types.ObjectId('507f1f77bcf86cd799439011'),
       });
       expect(chain.sort).toHaveBeenCalledWith({ position: 1 });
-      expect(result).toEqual(images);
+      expect(result).toEqual([image]);
+    });
+
+    it('returns cached images without querying the database', async () => {
+      const cachedImages = [
+        { url: '/uploads/cached.jpg', color: 'blue', position: 0 },
+      ];
+      mockRedisService.getJson.mockResolvedValue(cachedImages);
+
+      const result = await service.findImagesByProduct(
+        '507f1f77bcf86cd799439011',
+      );
+
+      expect(mockRedisService.getJson).toHaveBeenCalledWith(
+        'products:images:507f1f77bcf86cd799439011',
+      );
+      expect(mockProductImageModel.find).not.toHaveBeenCalled();
+      expect(result).toEqual(cachedImages);
+    });
+
+    it('caches images after querying the database', async () => {
+      const image = { url: '/uploads/a.jpg', color: 'green', position: 0 };
+      const chain = {
+        sort: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([withToJSON(image)]),
+      };
+      mockProductImageModel.find.mockReturnValue(chain);
+
+      await service.findImagesByProduct('507f1f77bcf86cd799439011');
+
+      expect(mockRedisService.setJson).toHaveBeenCalledWith(
+        'products:images:507f1f77bcf86cd799439011',
+        [image],
+        300,
+      );
+    });
+  });
+
+  describe('findImagesByProducts', () => {
+    const productIdA = '507f1f77bcf86cd799439011';
+    const productIdB = '507f1f77bcf86cd799439012';
+
+    it('groups images by product id when nothing is cached', async () => {
+      const images = [
+        {
+          product: new Types.ObjectId(productIdA),
+          url: '/uploads/a1.jpg',
+          color: 'green',
+        },
+        {
+          product: new Types.ObjectId(productIdA),
+          url: '/uploads/a2.jpg',
+          color: 'black',
+        },
+        {
+          product: new Types.ObjectId(productIdB),
+          url: '/uploads/b1.jpg',
+          color: 'red',
+        },
+      ].map(withToJSON);
+      const chain = {
+        sort: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(images),
+      };
+      mockProductImageModel.find.mockReturnValue(chain);
+
+      const result = await service.findImagesByProducts([
+        productIdA,
+        productIdB,
+      ]);
+
+      expect(mockProductImageModel.find).toHaveBeenCalledWith({
+        product: {
+          $in: [new Types.ObjectId(productIdA), new Types.ObjectId(productIdB)],
+        },
+      });
+      expect(result.get(productIdA)).toEqual([
+        images[0].toJSON(),
+        images[1].toJSON(),
+      ]);
+      expect(result.get(productIdB)).toEqual([images[2].toJSON()]);
+      expect(mockRedisService.setJson).toHaveBeenCalledWith(
+        'products:images:507f1f77bcf86cd799439011',
+        expect.any(Array),
+        300,
+      );
+    });
+
+    it('returns an empty map when no ids are given', async () => {
+      const result = await service.findImagesByProducts([]);
+
+      expect(result.size).toBe(0);
+      expect(mockRedisService.mgetJson).not.toHaveBeenCalled();
+    });
+
+    it('uses cached images and only queries the database for missing ids', async () => {
+      const cachedImages = [
+        { url: '/uploads/cached.jpg', color: 'blue', position: 0 },
+      ];
+      mockRedisService.mgetJson.mockResolvedValue([cachedImages, null]);
+
+      const freshImage = withToJSON({
+        product: new Types.ObjectId(productIdB),
+        url: '/uploads/b1.jpg',
+        color: 'red',
+      });
+      const chain = {
+        sort: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([freshImage]),
+      };
+      mockProductImageModel.find.mockReturnValue(chain);
+
+      const result = await service.findImagesByProducts([
+        productIdA,
+        productIdB,
+      ]);
+
+      expect(mockProductImageModel.find).toHaveBeenCalledWith({
+        product: { $in: [new Types.ObjectId(productIdB)] },
+      });
+      expect(result.get(productIdA)).toEqual(cachedImages);
+      expect(result.get(productIdB)).toEqual([freshImage.toJSON()]);
     });
   });
 });

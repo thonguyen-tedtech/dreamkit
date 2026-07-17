@@ -57,7 +57,6 @@ async function seedProduct(
     colors: ['blue'],
     primaryColor: 'blue',
     image: '/uploads/orders-e2e.jpg',
-    collar: 'regular',
     type: 'set',
     stock,
   });

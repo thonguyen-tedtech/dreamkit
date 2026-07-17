@@ -61,8 +61,19 @@ export class ProductsController {
     description: 'Paginated product list',
     type: PaginatedProductsResponseDto,
   })
-  findAll(@Query() query: ListProductsQueryDto) {
-    return this.productsService.findAll(query);
+  async findAll(@Query() query: ListProductsQueryDto) {
+    const result = await this.productsService.findAll(query);
+    const productIds = result.data.map((product) => String(product._id));
+    const imagesByProduct =
+      await this.productsService.findImagesByProducts(productIds);
+
+    return {
+      ...result,
+      data: result.data.map((product) => ({
+        ...product,
+        images: imagesByProduct.get(String(product._id)) ?? [],
+      })),
+    };
   }
 
   @Public()

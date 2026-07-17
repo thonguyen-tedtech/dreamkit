@@ -1,5 +1,4 @@
 import { Types } from 'mongoose';
-import { ProductCollar } from '../../src/common/enums/product-collar.enum';
 import { ProductType } from '../../src/common/enums/product-type.enum';
 
 export interface ProductSeedRecord {
@@ -10,7 +9,6 @@ export interface ProductSeedRecord {
   colors: string[];
   primaryColor: string;
   imagePath: string;
-  collar: ProductCollar;
   type: ProductType;
   isNew: boolean;
   stock?: number;
@@ -26,7 +24,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['green', 'black'],
     primaryColor: 'green',
     imagePath: '/2025/11/STORM-GREEN-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: true,
   },
@@ -38,7 +35,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['black', 'red', 'purple', 'yellow', 'blue'],
     primaryColor: 'black',
     imagePath: '/2025/11/STORM-GREEN-BLACK-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: true,
   },
@@ -50,7 +46,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['white', 'orange', 'gray', 'blue', 'green'],
     primaryColor: 'white',
     imagePath: '/2025/11/STORM-WHITE-BLUE-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: true,
   },
@@ -62,7 +57,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['orange', 'red', 'purple', 'blue'],
     primaryColor: 'orange',
     imagePath: '/2025/11/STORM-ORANGE-GREEN-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: true,
   },
@@ -74,7 +68,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['blue'],
     primaryColor: 'blue',
     imagePath: '/2025/11/STORM-BLUE-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: true,
   },
@@ -86,7 +79,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['black', 'red', 'white', 'yellow', 'blue'],
     primaryColor: 'red',
     imagePath: '/2025/10/DANANG-AWAY3-768x768.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: false,
   },
@@ -98,7 +90,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['blue'],
     primaryColor: 'blue',
     imagePath: '/2025/10/GOAT-HOME-WHITE-280x280.jpg',
-    collar: ProductCollar.Polo,
     type: ProductType.Set,
     isNew: false,
   },
@@ -110,7 +101,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['red', 'blue', 'white'],
     primaryColor: 'red',
     imagePath: '/2025/10/THAILAND-AVA-800x800.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: false,
   },
@@ -123,7 +113,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     primaryColor: 'red',
     imagePath:
       '/2024/11/z6482215021927_1e7853efb62ce916be716393253d1a0f-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Jersey,
     isNew: true,
   },
@@ -135,7 +124,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['cream'],
     primaryColor: 'cream',
     imagePath: '/2025/03/AN-GIANG-AVARTAR-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: false,
   },
@@ -147,7 +135,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['white'],
     primaryColor: 'white',
     imagePath: '/2024/11/ENG-1-FRONT-300x300.jpg',
-    collar: ProductCollar.Polo,
     type: ProductType.Set,
     isNew: false,
   },
@@ -159,7 +146,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['black', 'red', 'gray', 'blue', 'green'],
     primaryColor: 'green',
     imagePath: '/2024/11/VN-RVBB-AWAY-RED-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: false,
   },
@@ -171,7 +157,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['orange', 'purple', 'white', 'yellow'],
     primaryColor: 'yellow',
     imagePath: '/2024/11/gen-h-tong-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: false,
   },
@@ -183,7 +168,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['red'],
     primaryColor: 'red',
     imagePath: '/2024/11/SPAIN-1-FRONT2-300x300.jpg',
-    collar: ProductCollar.Regular,
     type: ProductType.Set,
     isNew: false,
   },
@@ -195,8 +179,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     colors: ['white'],
     primaryColor: 'white',
     imagePath: '/2025/10/GOAT-HOME-1-GOLD-scaled-300x300.jpg',
-    collar: ProductCollar.Polo,
-    type: ProductType.PoloShirt,
+    type: ProductType.Polo,
     isNew: false,
   },
   {
@@ -208,7 +191,6 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     primaryColor: 'blue',
     imagePath:
       '/2024/11/gen-h-z7195942007819_db522f4d24bf24bd339b4166925a0983-300x300.jpg',
-    collar: ProductCollar.Polo,
     type: ProductType.Set,
     isNew: false,
   },

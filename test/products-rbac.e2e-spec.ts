@@ -19,7 +19,6 @@ const productPayload = {
   colors: ['blue'],
   primaryColor: 'blue',
   image: '/uploads/rbac-test.jpg',
-  collar: 'regular',
   type: 'set',
   stock: 10,
 };
@@ -141,7 +140,6 @@ describe('Products RBAC (e2e)', () => {
     expect(product).toHaveProperty('category');
     expect(product).toHaveProperty('colors');
     expect(product).toHaveProperty('image');
-    expect(product).toHaveProperty('collar');
     expect(product).toHaveProperty('type');
     expect(product).toHaveProperty('stock');
   });
@@ -168,7 +166,6 @@ describe('Products RBAC (e2e)', () => {
         colors: ['green'],
         primaryColor: 'green',
         image: '/uploads/test.jpg',
-        collar: 'regular',
         type: 'set',
       })
       .expect(401);
