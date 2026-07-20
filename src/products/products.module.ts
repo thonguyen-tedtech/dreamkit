@@ -7,12 +7,17 @@ import {
   ProductImage,
   ProductImageSchema,
 } from './entities/product-image.entity';
+import {
+  CollectionImage,
+  CollectionImageSchema,
+} from './entities/collection-image.entity';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Product.name, schema: ProductSchema },
       { name: ProductImage.name, schema: ProductImageSchema },
+      { name: CollectionImage.name, schema: CollectionImageSchema },
     ]),
   ],
   controllers: [ProductsController],

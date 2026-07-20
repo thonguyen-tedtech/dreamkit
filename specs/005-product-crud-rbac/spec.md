@@ -58,7 +58,7 @@ As a developer or operator, I want a repeatable seed file and command to load an
 **Acceptance Scenarios**:
 
 1. **Given** a seed data file defining the initial catalog, **When** the seed command runs, **Then** all defined products are inserted or updated keyed by a fixed per-record `_id`.
-2. **Given** seed data includes catalog attributes (name, price, category, colors, primary color, image, collar style, product type, new-arrival flag), **When** seed completes, **Then** public list/detail endpoints return those values.
+2. **Given** seed data includes catalog attributes (name, price, category, colors, primary color, image, product type, new-arrival flag), **When** seed completes, **Then** public list/detail endpoints return those values.
 3. **Given** seed is run multiple times, **When** product definitions unchanged, **Then** the catalog count remains stable with no duplicate products.
 
 ---
@@ -82,7 +82,7 @@ As a developer or operator, I want a repeatable seed file and command to load an
 - **FR-002**: System MUST expose a public endpoint to retrieve a single product by internal identifier.
 - **FR-003**: System MUST restrict product create, update, and delete operations to authenticated admin users only.
 - **FR-004**: System MUST validate all product input (required fields, types, enums) before persisting.
-- **FR-006**: Product MUST include catalog attributes: name, price, category, available colors, primary color, image reference, collar style, product type, new-arrival flag, and stock quantity for inventory.
+- **FR-006**: Product MUST include catalog attributes: name, price, category, available colors, primary color, image reference, product type, new-arrival flag, and stock quantity for inventory. Products MAY additionally carry a per-color image gallery, a collection/lookbook name with its own image gallery, and a video URL.
 - **FR-007**: System MUST return appropriate error responses for unauthorized (401), forbidden (403), and not found (404) cases.
 - **FR-008**: System MUST provide a version-controlled seed data file containing the initial product catalog (aligned with business sample catalog).
 - **FR-009**: System MUST provide a seed command that upserts products from the seed file into the database.
@@ -90,8 +90,10 @@ As a developer or operator, I want a repeatable seed file and command to load an
 
 ### Key Entities
 
-- **Product**: A sellable catalog item with display name, price, category, color variants, primary color, image path/URL, collar style, product type (e.g., set, jersey), new-arrival flag, and stock count.
-- **Product Seed Record**: A row in the seed file mirroring Product attributes, keyed by a fixed `_id`, used to bootstrap or refresh catalog data.
+- **Product**: A sellable catalog item with display name, price, category, color variants, primary color, primary image path/URL, product type (`set` | `jersey` | `polo`), new-arrival flag, stock count, and optional video URL.
+- **Product Image**: A per-color gallery photo belonging to a product (image path/URL, color, display position). Fully replaced whenever the product's `images` field is sent on create/update.
+- **Collection Image**: A collection/lookbook photo belonging to a product (image path/URL, color, display position). Fully replaced whenever the product's `collectionImages` field is sent on create/update; paired with the product's `collectionName`.
+- **Product Seed Record**: A row in the seed file mirroring Product attributes, keyed by a fixed `_id`, used to bootstrap or refresh catalog data. Does not seed images, collection images, or video URL.
 
 ## Success Criteria *(mandatory)*
 
@@ -120,6 +122,6 @@ As a developer or operator, I want a repeatable seed file and command to load an
 
 ## Out of Scope
 
-- Product image upload/hosting service
+- Image upload/hosting (delivered separately as `src/uploads/` — S3 with Sharp optimization, plus a local-disk route for the app's own EC2 instance; not part of this spec's contract)
 - Customer-facing search or filters (may be a follow-up)
 - Non-admin partial updates or merchant multi-tenancy

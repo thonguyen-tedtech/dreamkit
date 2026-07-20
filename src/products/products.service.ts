@@ -10,8 +10,11 @@ import {
   DEFAULT_PRODUCT_PAGE,
   ListProductsQueryDto,
 } from './dto/list-products-query.dto';
-import { ProductImageDto } from './dto/product-image.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import {
+  CollectionImage,
+  CollectionImageDocument,
+} from './entities/collection-image.entity';
 import {
   ProductImage,
   ProductImageDocument,
@@ -19,9 +22,16 @@ import {
 import { Product, ProductDocument } from './entities/product.entity';
 
 type PlainRecord = Record<string, unknown>;
+type PositionedImageDto = { url: string; color: string; position?: number };
+type PositionedImageDocument = {
+  product: Types.ObjectId;
+  toJSON(): unknown;
+};
+type PositionedImageModel = Model<PositionedImageDocument>;
 
 const PRODUCT_LIST_CACHE_PREFIX = 'products:list:';
 const PRODUCT_IMAGES_CACHE_PREFIX = 'products:images:';
+const PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX = 'products:collectionImages:';
 const DEFAULT_PRODUCT_CACHE_TTL_SECONDS = 300;
 
 @Injectable()
@@ -33,6 +43,8 @@ export class ProductsService {
     private readonly productModel: Model<ProductDocument>,
     @InjectModel(ProductImage.name)
     private readonly productImageModel: Model<ProductImageDocument>,
+    @InjectModel(CollectionImage.name)
+    private readonly collectionImageModel: Model<CollectionImageDocument>,
     private readonly redisService: RedisService,
     configService: ConfigService,
   ) {
@@ -45,7 +57,7 @@ export class ProductsService {
   }
 
   async create(createProductDto: CreateProductDto): Promise<ProductDocument> {
-    const { images, ...productData } = createProductDto;
+    const { images, collectionImages, ...productData } = createProductDto;
     const product = new this.productModel({
       ...productData,
       isNew: createProductDto.isNew ?? false,
@@ -54,7 +66,19 @@ export class ProductsService {
     const savedProduct = await product.save();
 
     if (images?.length) {
-      await this.replaceImages(product._id, images);
+      await this.replaceRelatedImages(
+        this.productImageModel,
+        product._id,
+        images,
+      );
+    }
+
+    if (collectionImages?.length) {
+      await this.replaceRelatedImages(
+        this.collectionImageModel,
+        product._id,
+        collectionImages,
+      );
     }
 
     await this.invalidateListCache();
@@ -115,7 +139,7 @@ export class ProductsService {
     id: string,
     updateProductDto: UpdateProductDto,
   ): Promise<ProductDocument> {
-    const { images, ...productData } = updateProductDto;
+    const { images, collectionImages, ...productData } = updateProductDto;
     const product = await this.productModel
       .findByIdAndUpdate(id, productData, { new: true })
       .exec();
@@ -125,25 +149,100 @@ export class ProductsService {
     }
 
     if (images) {
-      await this.replaceImages(product._id, images);
+      await this.replaceRelatedImages(
+        this.productImageModel,
+        product._id,
+        images,
+      );
+    }
+
+    if (collectionImages) {
+      await this.replaceRelatedImages(
+        this.collectionImageModel,
+        product._id,
+        collectionImages,
+      );
     }
 
     await Promise.all([
       this.invalidateListCache(),
       this.invalidateImagesCache(id),
+      this.invalidateCollectionImagesCache(id),
     ]);
 
     return product;
   }
 
   async findImagesByProduct(productId: string): Promise<PlainRecord[]> {
-    const cacheKey = this.imagesCacheKey(productId);
+    return this.findRelatedImagesByProduct(
+      this.productImageModel,
+      PRODUCT_IMAGES_CACHE_PREFIX,
+      productId,
+    );
+  }
+
+  async findImagesByProducts(
+    productIds: string[],
+  ): Promise<Map<string, PlainRecord[]>> {
+    return this.findRelatedImagesByProducts(
+      this.productImageModel,
+      PRODUCT_IMAGES_CACHE_PREFIX,
+      productIds,
+    );
+  }
+
+  async findCollectionImagesByProduct(
+    productId: string,
+  ): Promise<PlainRecord[]> {
+    return this.findRelatedImagesByProduct(
+      this.collectionImageModel,
+      PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX,
+      productId,
+    );
+  }
+
+  async findCollectionImagesByProducts(
+    productIds: string[],
+  ): Promise<Map<string, PlainRecord[]>> {
+    return this.findRelatedImagesByProducts(
+      this.collectionImageModel,
+      PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX,
+      productIds,
+    );
+  }
+
+  async remove(id: string): Promise<void> {
+    const result = await this.productModel.findByIdAndDelete(id).exec();
+
+    if (!result) {
+      throw new NotFoundException(`Product with id "${id}" not found`);
+    }
+
+    const productId = new Types.ObjectId(id);
+    await Promise.all([
+      this.productImageModel.deleteMany({ product: productId }).exec(),
+      this.collectionImageModel.deleteMany({ product: productId }).exec(),
+    ]);
+
+    await Promise.all([
+      this.invalidateListCache(),
+      this.invalidateImagesCache(id),
+      this.invalidateCollectionImagesCache(id),
+    ]);
+  }
+
+  private async findRelatedImagesByProduct(
+    model: PositionedImageModel,
+    cachePrefix: string,
+    productId: string,
+  ): Promise<PlainRecord[]> {
+    const cacheKey = `${cachePrefix}${productId}`;
     const cached = await this.redisService.getJson<PlainRecord[]>(cacheKey);
     if (cached) {
       return cached;
     }
 
-    const images = await this.productImageModel
+    const images = await model
       .find({ product: new Types.ObjectId(productId) })
       .sort({ position: 1 })
       .exec();
@@ -160,7 +259,9 @@ export class ProductsService {
     return plainImages;
   }
 
-  async findImagesByProducts(
+  private async findRelatedImagesByProducts(
+    model: PositionedImageModel,
+    cachePrefix: string,
     productIds: string[],
   ): Promise<Map<string, PlainRecord[]>> {
     const imagesByProduct = new Map<string, PlainRecord[]>();
@@ -169,7 +270,7 @@ export class ProductsService {
       return imagesByProduct;
     }
 
-    const keys = productIds.map((id) => this.imagesCacheKey(id));
+    const keys = productIds.map((id) => `${cachePrefix}${id}`);
     const cachedValues = await this.redisService.mgetJson<PlainRecord[]>(keys);
 
     const idsNeedingFetch: string[] = [];
@@ -184,7 +285,7 @@ export class ProductsService {
 
     if (idsNeedingFetch.length) {
       const objectIds = idsNeedingFetch.map((id) => new Types.ObjectId(id));
-      const images = await this.productImageModel
+      const images = await model
         .find({ product: { $in: objectIds } })
         .sort({ position: 1 })
         .exec();
@@ -206,7 +307,7 @@ export class ProductsService {
           const list = freshByProduct.get(id) ?? [];
           imagesByProduct.set(id, list);
           return this.redisService.setJson(
-            this.imagesCacheKey(id),
+            `${cachePrefix}${id}`,
             list,
             this.cacheTtlSeconds,
           );
@@ -217,34 +318,18 @@ export class ProductsService {
     return imagesByProduct;
   }
 
-  async remove(id: string): Promise<void> {
-    const result = await this.productModel.findByIdAndDelete(id).exec();
-
-    if (!result) {
-      throw new NotFoundException(`Product with id "${id}" not found`);
-    }
-
-    await this.productImageModel
-      .deleteMany({ product: new Types.ObjectId(id) })
-      .exec();
-
-    await Promise.all([
-      this.invalidateListCache(),
-      this.invalidateImagesCache(id),
-    ]);
-  }
-
-  private async replaceImages(
+  private async replaceRelatedImages(
+    model: PositionedImageModel,
     productId: Types.ObjectId,
-    images: ProductImageDto[],
+    images: PositionedImageDto[],
   ): Promise<void> {
-    await this.productImageModel.deleteMany({ product: productId }).exec();
+    await model.deleteMany({ product: productId }).exec();
 
     if (!images.length) {
       return;
     }
 
-    await this.productImageModel.insertMany(
+    await model.insertMany(
       images.map((image, index) => ({
         product: productId,
         url: image.url,
@@ -258,15 +343,19 @@ export class ProductsService {
     return `${PRODUCT_LIST_CACHE_PREFIX}${page}:${limit}`;
   }
 
-  private imagesCacheKey(productId: string): string {
-    return `${PRODUCT_IMAGES_CACHE_PREFIX}${productId}`;
-  }
-
   private async invalidateListCache(): Promise<void> {
     await this.redisService.deleteByPrefix(PRODUCT_LIST_CACHE_PREFIX);
   }
 
   private async invalidateImagesCache(productId: string): Promise<void> {
-    await this.redisService.del(this.imagesCacheKey(productId));
+    await this.redisService.del(`${PRODUCT_IMAGES_CACHE_PREFIX}${productId}`);
+  }
+
+  private async invalidateCollectionImagesCache(
+    productId: string,
+  ): Promise<void> {
+    await this.redisService.del(
+      `${PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX}${productId}`,
+    );
   }
 }

@@ -191,15 +191,26 @@ describe('Products RBAC (e2e)', () => {
       .send({
         ...productPayload,
         collectionName: 'Storm Collection',
-        collectionImages: ['/uploads/storm-1.jpg', '/uploads/storm-2.jpg'],
+        collectionImages: [
+          { url: '/uploads/storm-1.jpg', color: 'green', position: 0 },
+          { url: '/uploads/storm-2.jpg', color: 'black', position: 1 },
+        ],
       })
       .expect(201);
 
     const product = response.body as Record<string, unknown>;
     expect(product.collectionName).toBe('Storm Collection');
     expect(product.collectionImages).toEqual([
-      '/uploads/storm-1.jpg',
-      '/uploads/storm-2.jpg',
+      expect.objectContaining({
+        url: '/uploads/storm-1.jpg',
+        color: 'green',
+        position: 0,
+      }),
+      expect.objectContaining({
+        url: '/uploads/storm-2.jpg',
+        color: 'black',
+        position: 1,
+      }),
     ]);
   });
 

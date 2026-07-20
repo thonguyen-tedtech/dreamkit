@@ -2,6 +2,8 @@
 
 **Branch**: `005-product-crud-rbac` | **Date**: 2026-07-06 | **Spec**: [spec.md](./spec.md)
 
+> Re-synced 2026-07-20 against ad-hoc changes since the original plan: `collar` removed, `type` simplified, `images`/`videoUrl`/Redis caching added, `collectionImages` moved to a separate `CollectionImage` collection, and image upload split out into `src/uploads/` (S3 + local-disk). See `tasks.md` Phase 9.
+
 **Input**: Admin CRUD for products; public list and product detail for everyone; seed product file.
 
 ## Summary
@@ -14,9 +16,9 @@ Extend the existing **ProductsModule** with **RBAC-split endpoints**: public GET
 
 **Language/Version**: TypeScript 5.x / NestJS 11 / Node.js
 
-**Primary Dependencies**: `@nestjs/mongoose`, `mongoose`, `class-validator`, existing JWT + `RolesGuard` from feature 003
+**Primary Dependencies**: `@nestjs/mongoose`, `mongoose`, `class-validator`, `ioredis` (list/image caching), existing JWT + `RolesGuard` from feature 003
 
-**Storage**: MongoDB — `products` collection
+**Storage**: MongoDB — `products`, `productimages`, `collectionimages` collections; Redis for read-path caching (soft dependency, degrades to uncached on failure)
 
 **Testing**: Jest e2e (`test/products-rbac.e2e-spec.ts`); unit tests for `ProductsService` recommended
 
@@ -64,15 +66,26 @@ specs/005-product-crud-rbac/
 ```text
 src/
 ├── common/enums/
-│   ├── product-collar.enum.ts
-│   └── product-type.enum.ts
+│   └── product-type.enum.ts       # set | jersey | polo (collar enum removed)
+├── redis/
+│   ├── redis.module.ts            # @Global
+│   └── redis.service.ts           # getJson/setJson/mgetJson/del/deleteByPrefix
 ├── products/
 │   ├── entities/product.entity.ts
+│   ├── entities/product-image.entity.ts       # per-color gallery sub-collection
+│   ├── entities/collection-image.entity.ts    # collection gallery sub-collection
 │   ├── dto/create-product.dto.ts
 │   ├── dto/update-product.dto.ts
+│   ├── dto/product-image.dto.ts
+│   ├── dto/collection-image.dto.ts
+│   ├── dto/list-products-query.dto.ts
 │   ├── products.controller.ts    # @Public GET; @Roles(Admin) writes
 │   ├── products.service.ts
 │   └── products.module.ts
+├── uploads/                        # separate feature — S3 + local-disk upload, not in this spec's contract
+│   ├── s3-upload.service.ts
+│   ├── uploads.controller.ts
+│   └── uploads.module.ts
 
 scripts/
 ├── data/products.seed.ts         # 16 catalog items

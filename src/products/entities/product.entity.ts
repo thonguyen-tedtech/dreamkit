@@ -36,9 +36,6 @@ export class Product {
   @Prop()
   collectionName?: string;
 
-  @Prop({ type: [String], default: [] })
-  collectionImages: string[];
-
   @Prop()
   videoUrl?: string;
 }

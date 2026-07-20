@@ -275,3 +275,55 @@ Task: "Remove slug from UpdateProductDto in src/products/dto/update-product.dto.
 Task: "Update unit tests in src/products/products.service.spec.ts"
 Task: "Update e2e tests in test/products-rbac.e2e-spec.ts"
 ```
+
+---
+
+## Phase 9: Catalog Enrichment, Sub-Collection Images & Doc Sync
+
+**Goal**: Capture the ad-hoc changes that landed on `main` without going through `/speckit-specify` — `collar` removal, `type` simplification, per-color image gallery, `videoUrl`, Redis read-path caching, and the `collectionImages` refactor from an embedded `string[]` to a `CollectionImage` sub-collection — and bring `specs/005-product-crud-rbac/*` back in sync with the implementation.
+
+**Independent Test**: `POST /api/products` with `images`/`collectionImages` as `[{ url, color, position }]` returns 201 with both arrays populated from their sub-collections; re-`PATCH` with a new `collectionImages` array fully replaces the old one; `GET /api/products` list responses include `images`/`collectionImages` per product.
+
+### Implementation for Phase 9 (already shipped in code)
+
+- [x] T053 Remove `ProductCollar` enum and `collar` field; simplify `ProductType` to `set` \| `jersey` \| `polo` in `src/common/enums/product-type.enum.ts` and `src/products/entities/product.entity.ts`
+- [x] T054 [P] Add `ProductImage` sub-collection (`product`, `url`, `color`, `position`) in `src/products/entities/product-image.entity.ts`, with replace-on-write `images` handling in `src/products/products.service.ts`
+- [x] T055 [P] Add `videoUrl` optional field to `Product` in `src/products/entities/product.entity.ts` and `src/products/dto/create-product.dto.ts`
+- [x] T056 Add Redis-backed caching (`products:list:*`, `products:images:*`) via `src/redis/redis.service.ts`, wired into `src/products/products.service.ts`, `PRODUCT_CACHE_TTL_SECONDS` in `.env.example`
+- [x] T057 Add `CollectionImage` sub-collection (`src/products/entities/collection-image.entity.ts`) and `CollectionImageDto` (`src/products/dto/collection-image.dto.ts`), replacing the embedded `collectionImages: string[]` on `Product`
+- [x] T058 Factor shared image/collection-image read-write-cache logic into private helpers (`findRelatedImagesByProduct(s)`, `replaceRelatedImages`) in `src/products/products.service.ts`, parameterized by model + cache-key prefix
+- [x] T059 Add `products:collectionImages:<id>` cache key + invalidation in `src/products/products.service.ts`; reassemble `collectionImages` in responses in `src/products/products.controller.ts`
+- [x] T060 [P] Update `src/products/products.service.spec.ts` and `test/products-rbac.e2e-spec.ts` for the `collectionImages` object-array shape
+
+### Documentation sync for Phase 9
+
+- [x] T061 [P] Update `specs/005-product-crud-rbac/data-model.md` — drop `collar`, add `ProductImage`/`CollectionImage` entities, caching section, `videoUrl`
+- [x] T062 [P] Update `specs/005-product-crud-rbac/contracts/api.yaml` — drop `collar`, fix `type` enum, add `ProductImageDto`/`CollectionImageDto` schemas, `images`/`videoUrl` properties
+- [x] T063 [P] Update `specs/005-product-crud-rbac/spec.md` — FR-006, Key Entities, Out of Scope
+- [x] T064 [P] Update `specs/005-product-crud-rbac/research.md` — R3 supersession note, R9 (sub-collection decision), R10 (Redis caching decision)
+- [x] T065 [P] Update `specs/005-product-crud-rbac/quickstart.md` — drop `collar` from curl payloads, document `images`/`collectionImages` request shape
+- [x] T066 [P] Update `specs/005-product-crud-rbac/plan.md` — Technical Context, Project Structure source tree
+
+### Verification for Phase 9
+
+- [x] T067 Run `npm run build`, `npm run lint`, `npm run test` (all pass); `npm run test:e2e` not run — targets the live Atlas cluster, run manually before merge
+- [ ] T068 Note: no migration script was written for `Product` documents with data in the old embedded `collectionImages: string[]` field — flagged to the user, not auto-migrated
+
+**Checkpoint**: `specs/005-product-crud-rbac/*` matches `src/products/` and `src/redis/`; image upload is documented as out-of-scope/cross-referenced to `src/uploads/`
+
+---
+
+## Task Summary (updated)
+
+| Phase | Total | Done | Remaining |
+|-------|-------|------|-----------|
+| Phase 1 Setup | 4 | 4 | 0 |
+| Phase 2 Foundational | 5 | 5 | 0 |
+| Phase 3 US1 | 8 | 8 | 0 |
+| Phase 4 US2 | 9 | 9 | 0 |
+| Phase 5 US3 | 6 | 6 | 0 |
+| Phase 6 Polish | 4 | 4 | 0 |
+| Phase 7 Pagination | 6 | 6 | 0 |
+| Phase 8 Slug Removal | 10 | 10 | 0 |
+| Phase 9 Catalog Enrichment & Doc Sync | 16 | 15 | 1 |
+| **Grand Total** | **68** | **67** | **1** |

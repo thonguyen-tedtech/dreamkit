@@ -52,7 +52,7 @@ curl -s http://localhost:8000/api/products
 curl -s "http://localhost:8000/api/products?page=1&limit=5"
 ```
 
-**Expected**: JSON object with `data` (product array) and `meta` (`page`, `limit`, `total`, `totalPages`). Default `page=1`, `limit=20`. Each product has `name`, `price`, `category`, `colors`, `image`, `collar`, `type`, `stock`.
+**Expected**: JSON object with `data` (product array) and `meta` (`page`, `limit`, `total`, `totalPages`). Default `page=1`, `limit=20`. Each product has `name`, `price`, `category`, `colors`, `image`, `type` (`set`/`jersey`/`polo`), `stock`, plus `images: []` and `collectionImages: []` (empty unless the product has per-color or collection galleries).
 
 ### 2b. Invalid pagination
 
@@ -86,7 +86,7 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/api/products/000000
 ```bash
 curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/products \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"Test\",\"price\":100,\"category\":\"Test\",\"colors\":[\"red\"],\"primaryColor\":\"red\",\"image\":\"/x.jpg\",\"collar\":\"regular\",\"type\":\"jersey\"}"
+  -d "{\"name\":\"Test\",\"price\":100,\"category\":\"Test\",\"colors\":[\"red\"],\"primaryColor\":\"red\",\"image\":\"/x.jpg\",\"type\":\"jersey\"}"
 ```
 
 **Expected**: `401`
@@ -106,10 +106,20 @@ Create product:
 ```bash
 curl -s -b cookies.txt -X POST http://localhost:8000/api/products \
   -H "Content-Type: application/json" \
-  -d "{\"name\":\"QA Test\",\"price\":99000,\"category\":\"Test\",\"colors\":[\"blue\"],\"primaryColor\":\"blue\",\"image\":\"/uploads/test.jpg\",\"collar\":\"regular\",\"type\":\"jersey\",\"stock\":10}"
+  -d "{\"name\":\"QA Test\",\"price\":99000,\"category\":\"Test\",\"colors\":[\"blue\"],\"primaryColor\":\"blue\",\"image\":\"/uploads/test.jpg\",\"type\":\"jersey\",\"stock\":10}"
 ```
 
 **Expected**: `201` with created product `_id`.
+
+To also attach a per-color gallery and a collection gallery on create/update, send `images`/`collectionImages` as arrays of `{ url, color, position? }` (each fully replaces the existing set for that product):
+
+```bash
+curl -s -b cookies.txt -X PATCH http://localhost:8000/api/products/<PRODUCT_ID> \
+  -H "Content-Type: application/json" \
+  -d "{\"images\":[{\"url\":\"/uploads/green-1.jpg\",\"color\":\"blue\",\"position\":0}],\"collectionName\":\"Storm Collection\",\"collectionImages\":[{\"url\":\"/uploads/storm-1.jpg\",\"color\":\"blue\",\"position\":0}]}"
+```
+
+**Expected**: `200`; response includes `images` and `collectionImages` arrays with the new entries.
 
 Update:
 

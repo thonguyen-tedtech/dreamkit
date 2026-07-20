@@ -64,15 +64,21 @@ export class ProductsController {
   async findAll(@Query() query: ListProductsQueryDto) {
     const result = await this.productsService.findAll(query);
     const productIds = result.data.map((product) => String(product._id));
-    const imagesByProduct =
-      await this.productsService.findImagesByProducts(productIds);
+    const [imagesByProduct, collectionImagesByProduct] = await Promise.all([
+      this.productsService.findImagesByProducts(productIds),
+      this.productsService.findCollectionImagesByProducts(productIds),
+    ]);
 
     return {
       ...result,
-      data: result.data.map((product) => ({
-        ...product,
-        images: imagesByProduct.get(String(product._id)) ?? [],
-      })),
+      data: result.data.map((product) => {
+        const id = String(product._id);
+        return {
+          ...product,
+          images: imagesByProduct.get(id) ?? [],
+          collectionImages: collectionImagesByProduct.get(id) ?? [],
+        };
+      }),
     };
   }
 
@@ -114,7 +120,10 @@ export class ProductsController {
   }
 
   private async withImages(product: ProductDocument) {
-    const images = await this.productsService.findImagesByProduct(product.id);
-    return { ...product.toObject(), images };
+    const [images, collectionImages] = await Promise.all([
+      this.productsService.findImagesByProduct(product.id),
+      this.productsService.findCollectionImagesByProduct(product.id),
+    ]);
+    return { ...product.toObject(), images, collectionImages };
   }
 }
