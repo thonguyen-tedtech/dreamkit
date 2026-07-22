@@ -86,6 +86,12 @@ export class CreateProductDto {
   @Type(() => CollectionImageDto)
   collectionImages?: CollectionImageDto[];
 
+  @ApiPropertyOptional({ example: 0, minimum: 0 })
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  collectionPosition?: number;
+
   @ApiPropertyOptional({
     example: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   })
