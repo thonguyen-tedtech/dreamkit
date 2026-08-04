@@ -96,6 +96,7 @@ interface OrderBody {
   isPaid?: boolean;
   name?: string;
   phone?: string;
+  address?: string;
   status: string;
 }
 
@@ -126,6 +127,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
           name: 'Jane Doe',
           phone: '+1-555-0100',
           email: 'jane.doe@example.com',
+          address: '1 Test St',
           paymentMethod: 'cash',
           items: [orderItem(productId)],
         })
@@ -136,6 +138,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
       expect(body.hash).toBeTruthy();
       expect(body.name).toBe('Jane Doe');
       expect(body.phone).toBe('+1-555-0100');
+      expect(body.address).toBe('1 Test St');
       expect(body.paymentMethod).toBe('cash');
       expect(body.isPaid).toBe(false);
     });
@@ -166,6 +169,20 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .expect(400);
     });
 
+    it('rejects an order missing address', async () => {
+      const productId = await seedProduct(app);
+
+      await request(app.getHttpServer())
+        .post('/api/orders')
+        .send({
+          name: 'Jane Doe',
+          phone: '+1-555-0100',
+          paymentMethod: 'cash',
+          items: [orderItem(productId)],
+        })
+        .expect(400);
+    });
+
     it('links a member order to the authenticated user, ignoring no userId field', async () => {
       const productId = await seedProduct(app);
       const { token, userId } = await createAuthToken(app, UserRole.User);
@@ -173,7 +190,11 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
       const response = await request(app.getHttpServer())
         .post('/api/orders')
         .set('Authorization', `Bearer ${token}`)
-        .send({ paymentMethod: 'bank', items: [orderItem(productId)] })
+        .send({
+          paymentMethod: 'bank',
+          address: '1 Test St',
+          items: [orderItem(productId)],
+        })
         .expect(201);
 
       const body = response.body as OrderBody & { user: { _id: string } };
@@ -188,6 +209,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'Jane Doe',
           phone: '+1-555-0100',
+          address: '1 Test St',
           paymentMethod: 'cash',
           items: [orderItem(productId)],
         })
@@ -198,6 +220,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'John Roe',
           phone: '+1-555-0200',
+          address: '2 Test Ave',
           paymentMethod: 'cash',
           items: [orderItem(productId)],
         })
@@ -216,6 +239,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'Jane Doe',
           phone: '+1-555-0100',
+          address: '1 Test St',
           paymentMethod: 'cash',
           discount: 20_000,
           items: [orderItem(productId)],
@@ -267,6 +291,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'Jane Doe',
           phone: '+1-555-0100',
+          address: '1 Test St',
           paymentMethod: 'cash',
           discountCode: code.toLowerCase(),
           items: [orderItem(productId)],
@@ -342,6 +367,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'Jane Doe',
           phone: '+1-555-0100',
+          address: '1 Test St',
           paymentMethod: 'cash',
           items: [orderItem(productId)],
         })
@@ -379,7 +405,11 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
       const orderA = await request(app.getHttpServer())
         .post('/api/orders')
         .set('Authorization', `Bearer ${memberA.token}`)
-        .send({ paymentMethod: 'cash', items: [orderItem(productId)] })
+        .send({
+          paymentMethod: 'cash',
+          address: '1 Test St',
+          items: [orderItem(productId)],
+        })
         .expect(201);
 
       const orderAId = (orderA.body as OrderBody)._id;
@@ -415,6 +445,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'Jane Doe',
           phone: '+1-555-0100',
+          address: '1 Test St',
           paymentMethod: 'cash',
           items: [orderItem(productId)],
         })
@@ -439,6 +470,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'Jane Doe',
           phone: '+1-555-0100',
+          address: '1 Test St',
           paymentMethod: 'cash',
           items: [orderItem(productId)],
         })
@@ -476,6 +508,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .send({
           name: 'Jane Doe',
           phone: '+1-555-0100',
+          address: '1 Test St',
           paymentMethod: 'cash',
           items: [orderItem(productId)],
         })
