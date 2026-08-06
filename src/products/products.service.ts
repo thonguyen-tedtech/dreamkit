@@ -140,6 +140,7 @@ export class ProductsService {
     updateProductDto: UpdateProductDto,
   ): Promise<ProductDocument> {
     const { images, collectionImages, ...productData } = updateProductDto;
+
     const product = await this.productModel
       .findByIdAndUpdate(id, productData, { new: true })
       .exec();

@@ -99,4 +99,9 @@ export class CreateProductDto {
   @IsNotEmpty()
   @IsOptional()
   videoUrl?: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsBoolean()
+  @IsOptional()
+  isPreOrder?: boolean;
 }

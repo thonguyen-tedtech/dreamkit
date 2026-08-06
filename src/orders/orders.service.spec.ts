@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
+import { OrderItemFulfillmentStatus } from '../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../common/enums/order-status.enum';
 import { PaymentMethod } from '../common/enums/payment-method.enum';
 import { UserRole } from '../common/enums/user-role.enum';
@@ -37,9 +38,19 @@ describe('OrdersService', () => {
     role: UserRole.User,
   } as unknown as UserDocument;
 
+  const preOrderProduct = {
+    _id: 'preorder-product-1',
+    id: 'preorder-product-1',
+    name: 'Pre-order Jersey',
+    price: 100_000,
+    stock: 0,
+    isPreOrder: true,
+  };
+
   const guestDto: CreateOrderDto = {
     name: 'Jane Doe',
     phone: '+1-555-0100',
+    address: '1 Test St',
     paymentMethod: PaymentMethod.Cash,
     items: [{ productId: 'product-1', quantity: 2, color: 'black', size: 'M' }],
   };
@@ -130,7 +141,11 @@ describe('OrdersService', () => {
 
     it('creates a member order linked to currentUser without requiring guest fields', async () => {
       await service.create(
-        { items: guestDto.items, paymentMethod: guestDto.paymentMethod },
+        {
+          items: guestDto.items,
+          paymentMethod: guestDto.paymentMethod,
+          address: guestDto.address,
+        },
         memberUser,
       );
 
@@ -242,6 +257,82 @@ describe('OrdersService', () => {
       expect(
         mockDiscountCodesService.resolveForCheckout,
       ).not.toHaveBeenCalled();
+    });
+
+    it('persists the submitted address on the created order', async () => {
+      await service.create(guestDto);
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({ address: '1 Test St' }),
+      );
+    });
+
+    it.each([
+      ['zero stock', 0],
+      ['stock below the requested quantity', 1],
+      ['stock equal to the requested quantity', 3],
+      ['stock above the requested quantity', 10],
+    ])(
+      'ignores stock entirely for a pre-order product (%s) and marks the full quantity pending',
+      async (_label, stock) => {
+        mockProductsService.findOne.mockResolvedValue({
+          ...preOrderProduct,
+          stock,
+        });
+        let constructedDoc: Record<string, unknown> | undefined;
+        mockOrderModel.mockImplementationOnce(
+          (doc: Record<string, unknown>) => {
+            constructedDoc = doc;
+            return { ...doc, save: saveMock };
+          },
+        );
+
+        await expect(
+          service.create({
+            ...guestDto,
+            items: [
+              {
+                productId: preOrderProduct.id,
+                quantity: 3,
+                color: 'black',
+                size: 'M',
+              },
+            ],
+          }),
+        ).resolves.toBeDefined();
+
+        expect(mockProductsService.update).not.toHaveBeenCalled();
+        expect(constructedDoc?.items).toEqual([
+          expect.objectContaining({
+            quantity: 3,
+            isPreOrder: true,
+            fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
+          }),
+        ]);
+      },
+    );
+
+    it('computes totalAmount from the full requested quantity for a pre-order item regardless of stock', async () => {
+      mockProductsService.findOne.mockResolvedValue({
+        ...preOrderProduct,
+        stock: 0,
+      });
+
+      await service.create({
+        ...guestDto,
+        items: [
+          {
+            productId: preOrderProduct.id,
+            quantity: 3,
+            color: 'black',
+            size: 'M',
+          },
+        ],
+      });
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({ totalAmount: 300_000 }),
+      );
     });
   });
 

@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
 import { HydratedDocument, Types } from 'mongoose';
+import { OrderItemFulfillmentStatus } from '../../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../../common/enums/order-status.enum';
 import { PaymentMethod } from '../../common/enums/payment-method.enum';
 
@@ -20,6 +21,15 @@ export class OrderItem {
 
   @Prop({ required: true })
   size: string;
+
+  @Prop({ default: false })
+  isPreOrder: boolean;
+
+  @Prop({
+    enum: OrderItemFulfillmentStatus,
+    default: OrderItemFulfillmentStatus.Fulfilled,
+  })
+  fulfillmentStatus: OrderItemFulfillmentStatus;
 }
 
 export const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
@@ -69,6 +79,9 @@ export class Order {
 
   @Prop()
   note?: string;
+
+  @Prop({ required: true })
+  address: string;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

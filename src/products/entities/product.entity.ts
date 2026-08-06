@@ -41,6 +41,9 @@ export class Product {
 
   @Prop()
   videoUrl?: string;
+
+  @Prop({ default: false })
+  isPreOrder: boolean;
 }
 
 export const ProductSchema = SchemaFactory.createForClass(Product);

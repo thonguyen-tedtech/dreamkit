@@ -5,6 +5,7 @@ import {
   IsArray,
   IsEmail,
   IsEnum,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -26,6 +27,16 @@ export class CreateOrderDto {
   @ApiProperty({ enum: PaymentMethod, example: PaymentMethod.Cash })
   @IsEnum(PaymentMethod)
   paymentMethod: PaymentMethod;
+
+  @ApiProperty({
+    example: '123 Main St, Springfield',
+    maxLength: 500,
+    description: 'Delivery address. Required for every order.',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  address: string;
 
   @ApiPropertyOptional({
     example: 20000,

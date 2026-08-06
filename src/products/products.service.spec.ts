@@ -221,6 +221,19 @@ describe('ProductsService', () => {
         'products:list:',
       );
     });
+
+    it('persists isPreOrder', async () => {
+      await service.create({
+        ...createDto,
+        isPreOrder: true,
+      });
+
+      expect(mockProductModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isPreOrder: true,
+        }),
+      );
+    });
   });
 
   describe('findAll', () => {
@@ -441,6 +454,20 @@ describe('ProductsService', () => {
       expect(mockRedisService.del).toHaveBeenCalledWith(
         'products:collectionImages:507f1f77bcf86cd799439011',
       );
+    });
+
+    it('allows toggling isPreOrder', async () => {
+      mockProductModel.findByIdAndUpdate.mockReturnValue({
+        exec: jest
+          .fn()
+          .mockResolvedValue({ ...savedProduct, isPreOrder: false }),
+      });
+
+      const result = await service.update('507f1f77bcf86cd799439011', {
+        isPreOrder: false,
+      });
+
+      expect(result.isPreOrder).toBe(false);
     });
   });
 

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { OrderItemFulfillmentStatus } from '../common/enums/order-item-fulfillment-status.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { ProductsService } from '../products/products.service';
@@ -37,27 +38,41 @@ export class OrdersService {
 
     for (const itemDto of createOrderDto.items) {
       const product = await this.productsService.findOne(itemDto.productId);
+      const unitPrice = product.price;
 
-      if (product.stock < itemDto.quantity) {
-        throw new BadRequestException(
-          `Insufficient stock for product "${product.name}"`,
-        );
+      if (product.isPreOrder) {
+        items.push({
+          product: product._id,
+          quantity: itemDto.quantity,
+          unitPrice,
+          color: itemDto.color,
+          size: itemDto.size,
+          isPreOrder: true,
+          fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
+        });
+      } else {
+        if (product.stock < itemDto.quantity) {
+          throw new BadRequestException(
+            `Insufficient stock for product "${product.name}"`,
+          );
+        }
+
+        await this.productsService.update(product.id, {
+          stock: product.stock - itemDto.quantity,
+        });
+
+        items.push({
+          product: product._id,
+          quantity: itemDto.quantity,
+          unitPrice,
+          color: itemDto.color,
+          size: itemDto.size,
+          isPreOrder: false,
+          fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
+        });
       }
 
-      await this.productsService.update(product.id, {
-        stock: product.stock - itemDto.quantity,
-      });
-
-      const unitPrice = product.price;
       lineItemSum += unitPrice * itemDto.quantity;
-
-      items.push({
-        product: product._id,
-        quantity: itemDto.quantity,
-        unitPrice,
-        color: itemDto.color,
-        size: itemDto.size,
-      });
     }
 
     let afterPercent = lineItemSum;
@@ -90,6 +105,7 @@ export class OrdersService {
       discountCode,
       discountPercent,
       paymentMethod: createOrderDto.paymentMethod,
+      address: createOrderDto.address,
       name: createOrderDto.name,
       phone: createOrderDto.phone,
       email: createOrderDto.email,
