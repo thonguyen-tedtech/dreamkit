@@ -4,28 +4,7 @@ No `[NEEDS CLARIFICATION]` markers remain in the Technical Context (the two scop
 pre-order trigger mechanism and payment timing — were resolved with the user during `/speckit-specify`).
 This document records the implementation-approach decisions needed to move from spec to design.
 
-## Decision 1: Where pre-order field validation lives
-
-**Decision**: Validate the `isPreOrder` / `preOrderAvailableDate` pair at the service layer
-(`ProductsService.create` / `update`), not purely with `class-validator` decorators on the DTO.
-
-**Rationale**: `UpdateProductDto extends PartialType(CreateProductDto)`, so a `PATCH` request may send
-only `{ isPreOrder: true }` (relying on a `preOrderAvailableDate` set in a previous request) or only
-`{ preOrderAvailableDate: "..." }` (toggling the date on an already-enabled product). Correctness
-requires validating the **merged** state (existing document + incoming patch), which a DTO-level
-`@ValidateIf` cannot see. `class-validator` decorators still handle field-shape validation (the date
-must be a valid ISO date string when present); the cross-field "if pre-order is enabled, a future date
-must exist" rule is enforced in the service after loading the current document.
-
-**Alternatives considered**:
-- *Mongoose schema-level conditional `required`*: rejected — Mongoose validators run against the
-  document being saved via `findByIdAndUpdate`, which by default does not re-run full-document
-  validators against merged state without extra config (`runValidators` + custom context), and the
-  error shape wouldn't match the project's existing `BadRequestException` convention from services.
-- *DTO-level `@ValidateIf` only*: rejected for `update` — works fine for `create` (full payload always
-  present) but cannot see prior state for `PATCH`, so it was rejected as incomplete rather than unsound. Used for `create()` only, service-layer check is authoritative for `update()`.
-
-## Decision 2: How order creation handles pre-order quantity vs. stock
+## Decision 1: How order creation handles pre-order quantity vs. stock
 
 > **Superseded (Round 2)**: The original decision below (split into fulfilled + pending sub-items) was
 > replaced per an explicit follow-up request: pre-order line items now ignore stock entirely. The
@@ -34,11 +13,10 @@ must exist" rule is enforced in the service after loading the current document.
 **Current decision**: In `OrdersService.create`, when a requested line item's product has
 `isPreOrder === true`, the stock check is skipped entirely and `productsService.update` (stock
 decrement) is never called for that line — the full requested quantity is pushed as a single
-`OrderItem` with `isPreOrder: true`, `fulfillmentStatus: Pending`, and `preOrderAvailableDate`
-snapshotted from the product, regardless of the product's current `stock` value (including when stock
-would have been sufficient to cover it). Products with `isPreOrder === false` keep the original
-behavior unchanged: reject if `stock < requestedQty`, otherwise decrement stock and push one
-`fulfillmentStatus: Fulfilled` item.
+`OrderItem` with `isPreOrder: true`, `fulfillmentStatus: Pending`, regardless of the product's current
+`stock` value (including when stock would have been sufficient to cover it). Products with
+`isPreOrder === false` keep the original behavior unchanged: reject if `stock < requestedQty`,
+otherwise decrement stock and push one `fulfillmentStatus: Fulfilled` item.
 
 **Rationale**: Simplicity per explicit request — decouples pre-order line items from stock bookkeeping
 entirely rather than partially reconciling them at order time. This also removes the edge case of a
@@ -76,7 +54,7 @@ pre-order) without changing pricing math — `unitPrice` is the same regardless 
 
 </details>
 
-## Decision 3: New enum scope (`fulfillmentStatus`)
+## Decision 2: New enum scope (`fulfillmentStatus`)
 
 **Decision**: Add `OrderItemFulfillmentStatus` with exactly two values for this slice: `Fulfilled` and
 `Pending`. Do not add `ReadyToFulfill` / `Shipped` / `Cancelled` yet.
@@ -94,7 +72,7 @@ needed to introduce the field itself.
   and matches the project's existing convention of `enum`-typed status fields (`OrderStatus`,
   `PaymentMethod`).
 
-## Decision 4 (Round 2): `Order.address` is unconditionally required
+## Decision 3 (Round 2): `Order.address` is unconditionally required
 
 **Decision**: `address` is a required field on `Order`/`CreateOrderDto` for every order — guest and
 member alike — unlike `name`/`phone`, which are optional at the DTO level and only conditionally

@@ -45,7 +45,6 @@ describe('OrdersService', () => {
     price: 100_000,
     stock: 0,
     isPreOrder: true,
-    preOrderAvailableDate: new Date('2026-12-01T00:00:00.000Z'),
   };
 
   const guestDto: CreateOrderDto = {
@@ -308,7 +307,6 @@ describe('OrdersService', () => {
             quantity: 3,
             isPreOrder: true,
             fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
-            preOrderAvailableDate: preOrderProduct.preOrderAvailableDate,
           }),
         ]);
       },

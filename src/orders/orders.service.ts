@@ -48,7 +48,6 @@ export class OrdersService {
           color: itemDto.color,
           size: itemDto.size,
           isPreOrder: true,
-          preOrderAvailableDate: product.preOrderAvailableDate,
           fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
         });
       } else {

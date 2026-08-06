@@ -20,9 +20,9 @@ present or the request is rejected with `400 Bad Request` before any item/stock 
 
 **Current rule (Round 2)**: for any product with `isPreOrder === true`, the stock check and the stock
 decrement are both skipped entirely, regardless of how much stock is actually available. The full
-requested quantity becomes one `OrderItem` with `fulfillmentStatus: 'pending'`, `isPreOrder: true`, and
-a snapshotted `preOrderAvailableDate`. This replaces the Round 1 split behavior — see
-[research.md Decision 2](../research.md#decision-2-how-order-creation-handles-pre-order-quantity-vs-stock).
+requested quantity becomes one `OrderItem` with `fulfillmentStatus: 'pending'`, `isPreOrder: true`. This
+replaces the Round 1 split behavior — see
+[research.md Decision 1](../research.md#decision-1-how-order-creation-handles-pre-order-quantity-vs-stock).
 
 Total price calculation, discount-code resolution, and the flat `discount` amount logic in
 `OrdersService.create` are unchanged — `unitPrice = product.price` regardless of branch, so
@@ -40,14 +40,13 @@ Each item in the populated order response gains:
   "color": "green",
   "size": "M",
   "isPreOrder": true,
-  "preOrderAvailableDate": "2026-10-01T00:00:00.000Z",
   "fulfillmentStatus": "pending"
 }
 ```
 
-For a fully stock-covered (non-pre-order) item, `isPreOrder: false`, `preOrderAvailableDate` absent, and
-`fulfillmentStatus: "fulfilled"` (same as any pre-existing order created before this feature, once the
-default backfills on read). The order document itself also now always includes `"address": "..."`.
+For a fully stock-covered (non-pre-order) item, `isPreOrder: false` and `fulfillmentStatus: "fulfilled"`
+(same as any pre-existing order created before this feature, once the default backfills on read). The
+order document itself also now always includes `"address": "..."`.
 
 ## Unaffected endpoints
 

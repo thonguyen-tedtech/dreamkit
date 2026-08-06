@@ -1,7 +1,7 @@
 # Contract: Product create/update endpoints (changed fields only)
 
-These are existing endpoints (`ProductsController`); this feature adds two optional request fields and
-two optional response fields. No new routes, no breaking changes to existing fields.
+These are existing endpoints (`ProductsController`); this feature adds one optional request field and
+one optional response field. No new routes, no breaking changes to existing fields.
 
 ## `POST /api/products` (admin, unchanged auth: `@Roles(Admin)`)
 
@@ -10,7 +10,6 @@ two optional response fields. No new routes, no breaking changes to existing fie
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `isPreOrder` | `boolean` | no | `@IsBoolean() @IsOptional()` |
-| `preOrderAvailableDate` | `string` (ISO 8601 date) | conditional | `@IsDateString() @IsOptional()`; service rejects with `400` if `isPreOrder === true` and this is missing or not strictly in the future |
 
 Example:
 
@@ -24,15 +23,11 @@ Example:
   "image": "/uploads/2025/11/STORM-GREEN-300x300.jpg",
   "type": "set",
   "stock": 0,
-  "isPreOrder": true,
-  "preOrderAvailableDate": "2026-10-01T00:00:00.000Z"
+  "isPreOrder": true
 }
 ```
 
-**Error response** (new case): `400 Bad Request` —
-`"preOrderAvailableDate must be a future date when isPreOrder is true"` (or `"preOrderAvailableDate is required when isPreOrder is true"` if omitted entirely).
-
-**Response** (`201 Created`): existing product shape (spread of `.toObject()` + `images` + `collectionImages`) plus `isPreOrder` and `preOrderAvailableDate` (present/`null` per stored value).
+**Response** (`201 Created`): existing product shape (spread of `.toObject()` + `images` + `collectionImages`) plus `isPreOrder`.
 
 ## `PATCH /api/products/:id` (admin, unchanged auth)
 
@@ -41,17 +36,13 @@ Example:
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `isPreOrder` | `boolean` | no | `@IsBoolean() @IsOptional()` |
-| `preOrderAvailableDate` | `string` (ISO 8601 date) | no | `@IsDateString() @IsOptional()`; service validates the **merged** result (existing document + patch) — see [data-model.md](../data-model.md) |
 
-**Error response** (new case): same `400 Bad Request` messages as create, evaluated against the
-merged (existing + patch) state.
-
-**Response** (`200 OK`): unchanged shape, includes the two new fields.
+**Response** (`200 OK`): unchanged shape, includes the new field.
 
 ## Unaffected endpoints
 
-- `GET /api/products` / `GET /api/products/:id`: no contract change — new fields simply appear on the
-  existing product object (additive; Redis-cached list/detail payloads will include them once
+- `GET /api/products` / `GET /api/products/:id`: no contract change — new field simply appears on the
+  existing product object (additive; Redis-cached list/detail payloads will include it once
   recomputed, no cache-key change needed).
 - `DELETE /api/products/:id`: no contract change in this plan slice. (Spec Edge Case about blocking
   deletion when pending pre-orders exist is FR-015, part of User Story 1/3 boundary — tracked for a

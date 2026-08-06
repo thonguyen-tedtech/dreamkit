@@ -44,9 +44,6 @@ export class Product {
 
   @Prop({ default: false })
   isPreOrder: boolean;
-
-  @Prop()
-  preOrderAvailableDate?: Date;
 }
 
 export const ProductSchema = SchemaFactory.createForClass(Product);

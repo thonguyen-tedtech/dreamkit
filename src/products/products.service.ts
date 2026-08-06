@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -61,11 +57,6 @@ export class ProductsService {
   }
 
   async create(createProductDto: CreateProductDto): Promise<ProductDocument> {
-    this.assertValidPreOrder(
-      createProductDto.isPreOrder,
-      createProductDto.preOrderAvailableDate,
-    );
-
     const { images, collectionImages, ...productData } = createProductDto;
     const product = new this.productModel({
       ...productData,
@@ -149,22 +140,6 @@ export class ProductsService {
     updateProductDto: UpdateProductDto,
   ): Promise<ProductDocument> {
     const { images, collectionImages, ...productData } = updateProductDto;
-
-    if (
-      productData.isPreOrder !== undefined ||
-      productData.preOrderAvailableDate !== undefined
-    ) {
-      const existing = await this.productModel.findById(id).exec();
-
-      if (!existing) {
-        throw new NotFoundException(`Product with id "${id}" not found`);
-      }
-
-      this.assertValidPreOrder(
-        productData.isPreOrder ?? existing.isPreOrder,
-        productData.preOrderAvailableDate ?? existing.preOrderAvailableDate,
-      );
-    }
 
     const product = await this.productModel
       .findByIdAndUpdate(id, productData, { new: true })
@@ -363,28 +338,6 @@ export class ProductsService {
         position: image.position ?? index,
       })),
     );
-  }
-
-  private assertValidPreOrder(
-    isPreOrder: boolean | undefined,
-    preOrderAvailableDate: Date | string | undefined,
-  ): void {
-    if (!isPreOrder) {
-      return;
-    }
-
-    if (!preOrderAvailableDate) {
-      throw new BadRequestException(
-        'preOrderAvailableDate is required when isPreOrder is true',
-      );
-    }
-
-    const date = new Date(preOrderAvailableDate);
-    if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) {
-      throw new BadRequestException(
-        'preOrderAvailableDate must be a future date',
-      );
-    }
   }
 
   private listCacheKey(page: number, limit: number): string {

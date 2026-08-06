@@ -20,11 +20,9 @@ this foundation lands, per Principle V (Simplicity & Scope Discipline) — the s
 the minimum needed to not require rework later, without building the reconciliation/cancellation logic
 itself ahead of its own spec/tasks pass.
 
-Technical approach: extend the existing `Product` schema with `isPreOrder` / `preOrderAvailableDate`,
-validate the pair via service-layer cross-field checks (not pure DTO decorators, because `UpdateProductDto`
-is a `PartialType` and validity depends on the merged document, not just the patch body), and extend
-`OrderItem` with `isPreOrder` / `preOrderAvailableDate` / `fulfillmentStatus` so `OrdersService.create`
-can split a line item across "immediately fulfillable from stock" and "pending pre-order" quantities.
+Technical approach: extend the existing `Product` schema with `isPreOrder`, and extend `OrderItem` with
+`isPreOrder` / `fulfillmentStatus` so `OrdersService.create` can split a line item across "immediately
+fulfillable from stock" and "pending pre-order" quantities.
 
 ## Technical Context
 
@@ -64,9 +62,9 @@ create/update handlers + `ProductsService.create`/`update`, and `OrderItem` enti
 | Principle | Check | Status |
 |---|---|---|
 | I. Code Quality | Extends existing controller→service→persistence layering in `products`/`orders`; no new files beyond one small validator helper; DTOs get `class-validator` decorators for the two new fields | PASS |
-| II. Testing Standards | New branches in `ProductsService.create`/`update` (cross-field pre-order validation) and `OrdersService.create` (stock-split logic) each need `*.spec.ts` cases for success, failure, and edge cases (partial-stock split, past-date rejection, disabling pre-order) | PASS (planned in Phase 1 test tasks) |
+| II. Testing Standards | New branches in `OrdersService.create` (stock-split logic) need `*.spec.ts` cases for success, failure, and edge cases (partial-stock split, disabling pre-order) | PASS (planned in Phase 1 test tasks) |
 | III. Performance | No new queries per request beyond what `create`/`update`/order-`create` already do; no new list endpoints; existing Redis cache invalidation paths unchanged | PASS |
-| IV. Security & Data Integrity | New fields validated via DTOs; `preOrderAvailableDate` future-date check enforced server-side (not just client); stock still never goes negative (`FR-009`); no new auth surface (`Roles(Admin)` already guards product write endpoints) | PASS |
+| IV. Security & Data Integrity | New field validated via DTOs; stock still never goes negative (`FR-009`); no new auth surface (`Roles(Admin)` already guards product write endpoints) | PASS |
 | V. Simplicity & Scope Discipline | Fulfillment reconciliation (US3) and cancellation (US4) explicitly deferred rather than built ahead of their own spec/tasks; `fulfillmentStatus` enum kept to the two values this slice needs (`fulfilled`, `pending`) rather than pre-building future states | PASS |
 
 No violations — Complexity Tracking table not needed.
@@ -94,16 +92,16 @@ src/
 │       └── order-item-fulfillment-status.enum.ts   # NEW: Fulfilled | Pending
 ├── products/
 │   ├── entities/
-│   │   └── product.entity.ts        # MODIFIED: + isPreOrder, preOrderAvailableDate
+│   │   └── product.entity.ts        # MODIFIED: + isPreOrder
 │   ├── dto/
-│   │   ├── create-product.dto.ts    # MODIFIED: + isPreOrder, preOrderAvailableDate
+│   │   ├── create-product.dto.ts    # MODIFIED: + isPreOrder
 │   │   └── update-product.dto.ts    # unchanged (PartialType of CreateProductDto)
 │   ├── products.controller.ts       # unchanged (create/update handlers call service as-is)
 │   ├── products.service.ts          # MODIFIED: cross-field pre-order validation in create()/update()
 │   └── products.service.spec.ts     # MODIFIED: new test cases
 └── orders/
     ├── entities/
-    │   └── order.entity.ts          # MODIFIED: OrderItem + isPreOrder, preOrderAvailableDate, fulfillmentStatus
+    │   └── order.entity.ts          # MODIFIED: OrderItem + isPreOrder, fulfillmentStatus
     ├── orders.service.ts            # MODIFIED: create() splits stock-covered vs pre-order quantity
     └── orders.service.spec.ts       # MODIFIED: new test cases
 

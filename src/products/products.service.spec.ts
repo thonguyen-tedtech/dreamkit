@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -222,43 +222,17 @@ describe('ProductsService', () => {
       );
     });
 
-    it('persists isPreOrder and a future preOrderAvailableDate', async () => {
-      const futureDate = new Date(Date.now() + 86_400_000).toISOString();
-
+    it('persists isPreOrder', async () => {
       await service.create({
         ...createDto,
         isPreOrder: true,
-        preOrderAvailableDate: futureDate,
       });
 
       expect(mockProductModel).toHaveBeenCalledWith(
         expect.objectContaining({
           isPreOrder: true,
-          preOrderAvailableDate: futureDate,
         }),
       );
-    });
-
-    it('throws BadRequestException when isPreOrder is true and preOrderAvailableDate is missing', async () => {
-      await expect(
-        service.create({ ...createDto, isPreOrder: true }),
-      ).rejects.toThrow(BadRequestException);
-
-      expect(mockProductModel).not.toHaveBeenCalled();
-    });
-
-    it('throws BadRequestException when preOrderAvailableDate is not in the future', async () => {
-      const pastDate = new Date(Date.now() - 86_400_000).toISOString();
-
-      await expect(
-        service.create({
-          ...createDto,
-          isPreOrder: true,
-          preOrderAvailableDate: pastDate,
-        }),
-      ).rejects.toThrow(BadRequestException);
-
-      expect(mockProductModel).not.toHaveBeenCalled();
     });
   });
 
@@ -482,58 +456,7 @@ describe('ProductsService', () => {
       );
     });
 
-    it('does not query the existing document when the patch does not touch pre-order fields', async () => {
-      mockProductModel.findByIdAndUpdate.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(savedProduct),
-      });
-
-      await service.update('507f1f77bcf86cd799439011', { name: 'Updated' });
-
-      expect(mockProductModel.findById).not.toHaveBeenCalled();
-    });
-
-    it('throws BadRequestException when the patch sets isPreOrder true and neither the patch nor the existing document has a preOrderAvailableDate', async () => {
-      mockProductModel.findById.mockReturnValue({
-        exec: jest
-          .fn()
-          .mockResolvedValue({ ...savedProduct, isPreOrder: false }),
-      });
-
-      await expect(
-        service.update('507f1f77bcf86cd799439011', { isPreOrder: true }),
-      ).rejects.toThrow(BadRequestException);
-
-      expect(mockProductModel.findByIdAndUpdate).not.toHaveBeenCalled();
-    });
-
-    it('throws BadRequestException when patching only preOrderAvailableDate to a past date on an already-pre-order product', async () => {
-      const futureDate = new Date(Date.now() + 86_400_000);
-      mockProductModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          ...savedProduct,
-          isPreOrder: true,
-          preOrderAvailableDate: futureDate,
-        }),
-      });
-      const pastDate = new Date(Date.now() - 86_400_000).toISOString();
-
-      await expect(
-        service.update('507f1f77bcf86cd799439011', {
-          preOrderAvailableDate: pastDate,
-        }),
-      ).rejects.toThrow(BadRequestException);
-
-      expect(mockProductModel.findByIdAndUpdate).not.toHaveBeenCalled();
-    });
-
-    it('allows disabling isPreOrder regardless of date state', async () => {
-      mockProductModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          ...savedProduct,
-          isPreOrder: true,
-          preOrderAvailableDate: new Date(Date.now() - 86_400_000),
-        }),
-      });
+    it('allows toggling isPreOrder', async () => {
       mockProductModel.findByIdAndUpdate.mockReturnValue({
         exec: jest
           .fn()

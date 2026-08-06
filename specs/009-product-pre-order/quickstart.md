@@ -2,7 +2,7 @@
 
 Validates the slice covered by this plan: admin-enabled pre-order on a product, and order creation
 correctly accepting pre-order quantities regardless of stock (Round 2 behavior — see
-[research.md Decision 2](./research.md#decision-2-how-order-creation-handles-pre-order-quantity-vs-stock)),
+[research.md Decision 1](./research.md#decision-1-how-order-creation-handles-pre-order-quantity-vs-stock)),
 plus the Round 2 requirement that every order includes an `address`. Does **not** cover fulfillment
 reconciliation or customer cancellation (out of scope for this plan — see [plan.md](./plan.md)).
 
@@ -14,31 +14,21 @@ reconciliation or customer cancellation (out of scope for this plan — see [pla
   `npm run seed:admin` first).
 - Swagger UI at `/api/docs` if you prefer clicking through instead of `curl`.
 
-## Scenario A — Admin enables pre-order with a future date (User Story 1)
+## Scenario A — Admin enables pre-order on a product (User Story 1)
 
-1. Create a product with `stock: 0` and `isPreOrder: true`, `preOrderAvailableDate` set to a date in
-   the future.
+1. Create a product with `stock: 0` and `isPreOrder: true`.
    ```bash
    curl -X POST http://localhost:8000/api/products \
      -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-     -d '{"name":"Pre-order Jersey","price":300000,"category":"Jersey","colors":["red"],"primaryColor":"red","image":"/x.jpg","type":"jersey","stock":0,"isPreOrder":true,"preOrderAvailableDate":"2026-12-01T00:00:00.000Z"}'
+     -d '{"name":"Pre-order Jersey","price":300000,"category":"Jersey","colors":["red"],"primaryColor":"red","image":"/x.jpg","type":"jersey","stock":0,"isPreOrder":true}'
    ```
-   **Expected**: `201 Created`, response includes `"isPreOrder": true` and the date.
+   **Expected**: `201 Created`, response includes `"isPreOrder": true`.
 
-2. Repeat with `preOrderAvailableDate` in the past.
-   **Expected**: `400 Bad Request` — future-date validation error.
-
-3. Repeat with `isPreOrder: true` and no `preOrderAvailableDate`.
-   **Expected**: `400 Bad Request` — required-when-enabled validation error.
-
-4. `PATCH` an existing non-pre-order product with only `{"isPreOrder": true}` (no date).
-   **Expected**: `400 Bad Request` (no prior date exists to fall back on).
-
-5. `PATCH` that same product with `{"isPreOrder": true, "preOrderAvailableDate": "<future date>"}`.
+2. `PATCH` an existing non-pre-order product with `{"isPreOrder": true}`.
    **Expected**: `200 OK`, product now pre-order enabled.
 
-6. `PATCH` with `{"isPreOrder": false}` only.
-   **Expected**: `200 OK` — disabling never requires a date.
+3. `PATCH` with `{"isPreOrder": false}` only.
+   **Expected**: `200 OK` — disabling never requires anything else.
 
 ## Scenario B — Customer places a pre-order (User Story 2, order-creation half; Round 2 behavior)
 
@@ -52,8 +42,8 @@ required field on every order as of Round 2 — every request body below must in
      -d '{"items":[{"productId":"<id>","quantity":2,"color":"red","size":"M"}],"paymentMethod":"cash","name":"Jane","phone":"+1-555-0100","address":"123 Main St"}'
    ```
    **Expected**: `201 Created` (not `400 Insufficient stock`). Response's `items[0]` has
-   `"isPreOrder": true`, `"fulfillmentStatus": "pending"`, and `preOrderAvailableDate` matching the
-   product's. `totalAmount` equals `2 * 300000` minus any discount.
+   `"isPreOrder": true`, `"fulfillmentStatus": "pending"`. `totalAmount` equals `2 * 300000` minus
+   any discount.
 
 2. Set the product's stock to `5` via `PATCH /api/products/:id { "stock": 5 }` (i.e. now plenty of
    stock is available), then place another order for `quantity: 2` of the same pre-order product.

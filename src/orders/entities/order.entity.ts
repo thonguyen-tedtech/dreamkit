@@ -25,9 +25,6 @@ export class OrderItem {
   @Prop({ default: false })
   isPreOrder: boolean;
 
-  @Prop()
-  preOrderAvailableDate?: Date;
-
   @Prop({
     enum: OrderItemFulfillmentStatus,
     default: OrderItemFulfillmentStatus.Fulfilled,

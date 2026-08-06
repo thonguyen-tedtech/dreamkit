@@ -4,7 +4,6 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -12,37 +11,11 @@ import {
   IsOptional,
   IsString,
   Min,
-  ValidateIf,
   ValidateNested,
-  ValidationOptions,
-  registerDecorator,
 } from 'class-validator';
 import { ProductType } from '../../common/enums/product-type.enum';
 import { CollectionImageDto } from './collection-image.dto';
 import { ProductImageDto } from './product-image.dto';
-
-function IsFutureDate(validationOptions?: ValidationOptions) {
-  return function (object: object, propertyName: string) {
-    registerDecorator({
-      name: 'isFutureDate',
-      target: object.constructor,
-      propertyName,
-      options: validationOptions,
-      validator: {
-        validate(value: unknown): boolean {
-          if (typeof value !== 'string') {
-            return false;
-          }
-          const date = new Date(value);
-          return !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
-        },
-        defaultMessage(): string {
-          return 'preOrderAvailableDate must be a future date';
-        },
-      },
-    });
-  };
-}
 
 export class CreateProductDto {
   @ApiProperty({
@@ -131,19 +104,4 @@ export class CreateProductDto {
   @IsBoolean()
   @IsOptional()
   isPreOrder?: boolean;
-
-  @ApiPropertyOptional({
-    example: '2026-12-01T00:00:00.000Z',
-    description: 'Required and must be a future date when isPreOrder is true.',
-  })
-  @ValidateIf(
-    (o: CreateProductDto) =>
-      o.isPreOrder === true || o.preOrderAvailableDate !== undefined,
-  )
-  @IsNotEmpty({
-    message: 'preOrderAvailableDate is required when isPreOrder is true',
-  })
-  @IsDateString()
-  @IsFutureDate()
-  preOrderAvailableDate?: string;
 }
