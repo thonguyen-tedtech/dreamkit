@@ -11,9 +11,12 @@ import {
   IsString,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { OrderType } from '../../common/enums/order-type.enum';
 import { PaymentMethod } from '../../common/enums/payment-method.enum';
+import { ProductDesignMode } from '../../common/enums/product-design-mode.enum';
 import { CreateOrderItemDto } from './create-order-item.dto';
 
 export class CreateOrderDto {
@@ -93,4 +96,41 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(2000)
   note?: string;
+
+  @ApiPropertyOptional({
+    enum: OrderType,
+    default: OrderType.Single,
+    description: 'Single: order for one person. Team: bulk order for a group.',
+  })
+  @IsOptional()
+  @IsEnum(OrderType)
+  orderType?: OrderType;
+
+  @ApiPropertyOptional({
+    enum: ProductDesignMode,
+    default: ProductDesignMode.Standard,
+    description:
+      'Standard orders reference existing catalog products. Custom orders require customDesignImages and are automatically set to "In Production".',
+  })
+  @IsOptional()
+  @IsEnum(ProductDesignMode)
+  productDesignMode?: ProductDesignMode;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: [
+      'https://cdn.example.com/uploads/custom-design-1.webp',
+      'https://cdn.example.com/uploads/custom-design-2.webp',
+    ],
+    description:
+      'Links to the admin-uploaded custom design images, from POST /uploads/image. At least one is required when productDesignMode is Custom.',
+  })
+  @ValidateIf(
+    (dto: CreateOrderDto) => dto.productDesignMode === ProductDesignMode.Custom,
+  )
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  customDesignImages?: string[];
 }

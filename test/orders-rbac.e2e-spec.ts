@@ -13,7 +13,10 @@ import { configureApp } from '../src/configure-app';
 const BCRYPT_SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
 
 function orderItem(productId: string, quantity = 1) {
-  return { productId, quantity, color: 'black', size: 'M' };
+  return {
+    productId,
+    customizationDetails: [{ size: 'M', quantity }],
+  };
 }
 
 async function createAuthToken(

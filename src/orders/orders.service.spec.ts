@@ -3,7 +3,9 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrderItemFulfillmentStatus } from '../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../common/enums/order-status.enum';
+import { OrderType } from '../common/enums/order-type.enum';
 import { PaymentMethod } from '../common/enums/payment-method.enum';
+import { ProductDesignMode } from '../common/enums/product-design-mode.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { ProductsService } from '../products/products.service';
@@ -26,6 +28,7 @@ describe('OrdersService', () => {
   const memberUser = {
     _id: 'user-1',
     role: UserRole.User,
+    phone: '+1-555-0199',
   } as unknown as UserDocument;
 
   const adminUser = {
@@ -52,7 +55,12 @@ describe('OrdersService', () => {
     phone: '+1-555-0100',
     address: '1 Test St',
     paymentMethod: PaymentMethod.Cash,
-    items: [{ productId: 'product-1', quantity: 2, color: 'black', size: 'M' }],
+    items: [
+      {
+        productId: 'product-1',
+        customizationDetails: [{ size: 'M', quantity: 2 }],
+      },
+    ],
   };
 
   let savedOrder: Record<string, unknown>;
@@ -154,6 +162,26 @@ describe('OrdersService', () => {
       );
     });
 
+    it('sets confirmedAt when the order is created by an admin', async () => {
+      let constructedDoc: Record<string, unknown> | undefined;
+      mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
+        constructedDoc = doc;
+        return { ...doc, save: saveMock };
+      });
+
+      await service.create(guestDto, adminUser);
+
+      expect(constructedDoc?.confirmedAt).toBeInstanceOf(Date);
+    });
+
+    it('leaves confirmedAt unset for a guest or member order', async () => {
+      await service.create(guestDto, memberUser);
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({ confirmedAt: undefined }),
+      );
+    });
+
     it('throws BadRequestException when stock is insufficient', async () => {
       mockProductsService.findOne.mockResolvedValue({ ...product, stock: 1 });
 
@@ -190,7 +218,7 @@ describe('OrdersService', () => {
       expect(result).toEqual(savedOrder);
     });
 
-    it('never passes a caller-supplied hash through to the model (server-generated only)', async () => {
+    it('generates a server-side hash in the DK-<phone5>-<ts5> format (never caller-supplied)', async () => {
       let constructedDoc: Record<string, unknown> | undefined;
       mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
         constructedDoc = doc;
@@ -199,7 +227,12 @@ describe('OrdersService', () => {
 
       await service.create(guestDto);
 
-      expect(constructedDoc).not.toHaveProperty('hash');
+      expect(constructedDoc?.hash).toEqual(
+        expect.stringMatching(/^DK-\d{5}-\d{5}$/),
+      );
+      expect(constructedDoc?.hash).toEqual(
+        expect.stringContaining('DK-50100-'),
+      );
     });
 
     it('applies a valid discountCode percent-off before computing totalAmount', async () => {
@@ -267,6 +300,72 @@ describe('OrdersService', () => {
       );
     });
 
+    it('persists customizationDetails (name, jerseyNumber, size, quantity) on an order item', async () => {
+      let constructedDoc: Record<string, unknown> | undefined;
+      mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
+        constructedDoc = doc;
+        return { ...doc, save: saveMock };
+      });
+
+      await service.create({
+        ...guestDto,
+        items: [
+          {
+            productId: 'product-1',
+            customizationDetails: [
+              { size: 'M', quantity: 1, name: 'RONALDO', jerseyNumber: '7' },
+              { size: 'L', quantity: 1 },
+            ],
+          },
+        ],
+      });
+
+      expect(constructedDoc?.items).toEqual([
+        expect.objectContaining({
+          customizationDetails: [
+            { size: 'M', quantity: 1, name: 'RONALDO', jerseyNumber: '7' },
+            { size: 'L', quantity: 1 },
+          ],
+        }),
+      ]);
+    });
+
+    it('snapshots the product name onto the item as productName', async () => {
+      let constructedDoc: Record<string, unknown> | undefined;
+      mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
+        constructedDoc = doc;
+        return { ...doc, save: saveMock };
+      });
+
+      await service.create(guestDto);
+
+      expect(constructedDoc?.items).toEqual([
+        expect.objectContaining({ productName: 'Test Jersey' }),
+      ]);
+    });
+
+    it('sums customizationDetails quantities for stock checks and totalAmount', async () => {
+      await service.create({
+        ...guestDto,
+        items: [
+          {
+            productId: 'product-1',
+            customizationDetails: [
+              { size: 'M', quantity: 2 },
+              { size: 'L', quantity: 3 },
+            ],
+          },
+        ],
+      });
+
+      expect(mockProductsService.update).toHaveBeenCalledWith('product-1', {
+        stock: product.stock - 5,
+      });
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({ totalAmount: 500_000 }),
+      );
+    });
+
     it.each([
       ['zero stock', 0],
       ['stock below the requested quantity', 1],
@@ -293,9 +392,7 @@ describe('OrdersService', () => {
             items: [
               {
                 productId: preOrderProduct.id,
-                quantity: 3,
-                color: 'black',
-                size: 'M',
+                customizationDetails: [{ size: 'M', quantity: 3 }],
               },
             ],
           }),
@@ -304,13 +401,61 @@ describe('OrdersService', () => {
         expect(mockProductsService.update).not.toHaveBeenCalled();
         expect(constructedDoc?.items).toEqual([
           expect.objectContaining({
-            quantity: 3,
+            customizationDetails: [{ size: 'M', quantity: 3 }],
             isPreOrder: true,
             fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
           }),
         ]);
       },
     );
+
+    it('defaults orderType to Single and productDesignMode to Standard, with status Pending', async () => {
+      await service.create(guestDto);
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderType: OrderType.Single,
+          productDesignMode: ProductDesignMode.Standard,
+          status: OrderStatus.PENDING,
+        }),
+      );
+    });
+
+    it('accepts orderType Team independently of productDesignMode', async () => {
+      await service.create({ ...guestDto, orderType: OrderType.Team });
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderType: OrderType.Team,
+          productDesignMode: ProductDesignMode.Standard,
+          status: OrderStatus.PENDING,
+        }),
+      );
+    });
+
+    it('sets status to In Production for a Custom productDesignMode order', async () => {
+      await service.create({
+        ...guestDto,
+        productDesignMode: ProductDesignMode.Custom,
+        customDesignImages: ['https://cdn.example.com/design.webp'],
+      });
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          productDesignMode: ProductDesignMode.Custom,
+          status: OrderStatus.IN_PRODUCTION,
+          customDesignImages: ['https://cdn.example.com/design.webp'],
+        }),
+      );
+    });
+
+    it('defaults customDesignImages to an empty array when not supplied', async () => {
+      await service.create(guestDto);
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({ customDesignImages: [] }),
+      );
+    });
 
     it('computes totalAmount from the full requested quantity for a pre-order item regardless of stock', async () => {
       mockProductsService.findOne.mockResolvedValue({
@@ -323,9 +468,7 @@ describe('OrdersService', () => {
         items: [
           {
             productId: preOrderProduct.id,
-            quantity: 3,
-            color: 'black',
-            size: 'M',
+            customizationDetails: [{ size: 'M', quantity: 3 }],
           },
         ],
       });
@@ -464,6 +607,121 @@ describe('OrdersService', () => {
 
       const result = await service.update('order-1', {
         status: OrderStatus.CONFIRMED,
+      });
+
+      expect(result).toEqual(order);
+    });
+
+    it('sets confirmedAt when status is updated to Confirmed', async () => {
+      mockOrderModel.findByIdAndUpdate.mockReturnValue({
+        populate: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue({ _id: 'order-1' }),
+      });
+
+      await service.update('order-1', { status: OrderStatus.CONFIRMED });
+
+      const [, update] = mockOrderModel.findByIdAndUpdate.mock.calls[0] as [
+        string,
+        { status: OrderStatus; confirmedAt: unknown },
+      ];
+      expect(update.status).toEqual(OrderStatus.CONFIRMED);
+      expect(update.confirmedAt).toBeInstanceOf(Date);
+    });
+
+    it('does not set confirmedAt for a non-Confirmed status update', async () => {
+      mockOrderModel.findByIdAndUpdate.mockReturnValue({
+        populate: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue({ _id: 'order-1' }),
+      });
+
+      await service.update('order-1', { isPaid: true });
+
+      expect(mockOrderModel.findByIdAndUpdate).toHaveBeenCalledWith(
+        'order-1',
+        { isPaid: true },
+        { new: true },
+      );
+    });
+
+    it.each([
+      [OrderStatus.IN_PRODUCTION, 'productionCompletedAt'],
+      [OrderStatus.PRINTING, 'printingCompletedAt'],
+      [OrderStatus.SHIPPING, 'shippingCompletedAt'],
+    ])(
+      'when status is updated to %s, sets %s',
+      async (status, timestampField) => {
+        mockOrderModel.findByIdAndUpdate.mockReturnValue({
+          populate: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue({ _id: 'order-1' }),
+        });
+
+        await service.update('order-1', { status });
+
+        const [, update] = mockOrderModel.findByIdAndUpdate.mock.calls[0] as [
+          string,
+          Record<string, unknown>,
+        ];
+        expect(update.status).toEqual(status);
+        expect(update[timestampField]).toBeInstanceOf(Date);
+      },
+    );
+
+    it('throws BadRequestException when marking Delivered without a tracking number', async () => {
+      mockOrderModel.findById.mockReturnValue({
+        exec: jest
+          .fn()
+          .mockResolvedValue({ _id: 'order-1', trackingNumber: undefined }),
+      });
+
+      await expect(
+        service.update('order-1', { status: OrderStatus.DELIVERED }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockOrderModel.findByIdAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('allows marking Delivered when trackingNumber is supplied in the update', async () => {
+      mockOrderModel.findById.mockReturnValue({
+        exec: jest
+          .fn()
+          .mockResolvedValue({ _id: 'order-1', trackingNumber: undefined }),
+      });
+      const order = {
+        _id: 'order-1',
+        status: 'delivered',
+        trackingNumber: 'VN123',
+      };
+      mockOrderModel.findByIdAndUpdate.mockReturnValue({
+        populate: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(order),
+      });
+
+      const result = await service.update('order-1', {
+        status: OrderStatus.DELIVERED,
+        trackingNumber: 'VN123',
+      });
+
+      expect(result).toEqual(order);
+    });
+
+    it('allows marking Delivered when trackingNumber already exists on the order', async () => {
+      mockOrderModel.findById.mockReturnValue({
+        exec: jest
+          .fn()
+          .mockResolvedValue({ _id: 'order-1', trackingNumber: 'VN123' }),
+      });
+      const order = {
+        _id: 'order-1',
+        status: 'delivered',
+        trackingNumber: 'VN123',
+      };
+      mockOrderModel.findByIdAndUpdate.mockReturnValue({
+        populate: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(order),
+      });
+
+      const result = await service.update('order-1', {
+        status: OrderStatus.DELIVERED,
       });
 
       expect(result).toEqual(order);

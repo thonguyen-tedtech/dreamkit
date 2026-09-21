@@ -1,26 +1,39 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { randomUUID } from 'node:crypto';
 import { HydratedDocument, Types } from 'mongoose';
 import { OrderItemFulfillmentStatus } from '../../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../../common/enums/order-status.enum';
+import { OrderType } from '../../common/enums/order-type.enum';
 import { PaymentMethod } from '../../common/enums/payment-method.enum';
+import { ProductDesignMode } from '../../common/enums/product-design-mode.enum';
 
-@Schema({ _id: true })
-export class OrderItem {
-  @Prop({ type: Types.ObjectId, ref: 'Product', required: true })
-  product: Types.ObjectId;
+@Schema({ _id: false })
+export class CustomizationDetail {
+  @Prop({ required: true })
+  size: string;
+
+  @Prop()
+  name?: string;
+
+  @Prop()
+  jerseyNumber?: string;
 
   @Prop({ required: true })
   quantity: number;
+}
+
+export const CustomizationDetailSchema =
+  SchemaFactory.createForClass(CustomizationDetail);
+
+@Schema({ _id: true })
+export class OrderItem {
+  @Prop({ type: Types.ObjectId, ref: 'Product', required: false })
+  product?: Types.ObjectId;
+
+  @Prop()
+  productName?: string;
 
   @Prop({ required: true })
   unitPrice: number;
-
-  @Prop({ required: true })
-  color: string;
-
-  @Prop({ required: true })
-  size: string;
 
   @Prop({ default: false })
   isPreOrder: boolean;
@@ -30,6 +43,9 @@ export class OrderItem {
     default: OrderItemFulfillmentStatus.Fulfilled,
   })
   fulfillmentStatus: OrderItemFulfillmentStatus;
+
+  @Prop({ type: [CustomizationDetailSchema], default: [] })
+  customizationDetails: CustomizationDetail[];
 }
 
 export const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
@@ -46,6 +62,15 @@ export class Order {
 
   @Prop({ enum: OrderStatus, default: OrderStatus.PENDING })
   status: OrderStatus;
+
+  @Prop({ enum: OrderType, default: OrderType.Single })
+  orderType: OrderType;
+
+  @Prop({ enum: ProductDesignMode, default: ProductDesignMode.Standard })
+  productDesignMode: ProductDesignMode;
+
+  @Prop({ type: [String], default: [] })
+  customDesignImages: string[];
 
   @Prop({ required: true, default: 0 })
   totalAmount: number;
@@ -65,7 +90,7 @@ export class Order {
   @Prop({ default: false })
   isPaid: boolean;
 
-  @Prop({ required: true, unique: true, default: () => randomUUID() })
+  @Prop({ required: true, unique: true })
   hash: string;
 
   @Prop()
@@ -82,6 +107,21 @@ export class Order {
 
   @Prop({ required: true })
   address: string;
+
+  @Prop()
+  trackingNumber?: string;
+
+  @Prop()
+  confirmedAt?: Date;
+
+  @Prop()
+  productionCompletedAt?: Date;
+
+  @Prop()
+  printingCompletedAt?: Date;
+
+  @Prop()
+  shippingCompletedAt?: Date;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);
