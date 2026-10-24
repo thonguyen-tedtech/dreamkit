@@ -436,8 +436,10 @@ describe('OrdersService', () => {
     it('sets status to In Production for a Custom productDesignMode order', async () => {
       await service.create({
         ...guestDto,
+        items: [{ customizationDetails: [{ size: 'M', quantity: 2 }] }],
         productDesignMode: ProductDesignMode.Custom,
         customDesignImages: ['https://cdn.example.com/design.webp'],
+        customPrice: 1_500_000,
       });
 
       expect(mockOrderModel).toHaveBeenCalledWith(
@@ -447,6 +449,87 @@ describe('OrdersService', () => {
           customDesignImages: ['https://cdn.example.com/design.webp'],
         }),
       );
+    });
+
+    it('stores Custom items without a product and skips product lookup and stock changes', async () => {
+      await service.create({
+        ...guestDto,
+        items: [{ customizationDetails: [{ size: 'L', quantity: 3 }] }],
+        productDesignMode: ProductDesignMode.Custom,
+        customDesignImages: ['https://cdn.example.com/design.webp'],
+        customPrice: 1_500_000,
+      });
+
+      expect(mockProductsService.findOne).not.toHaveBeenCalled();
+      expect(mockProductsService.update).not.toHaveBeenCalled();
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          items: [
+            {
+              unitPrice: 0,
+              isPreOrder: false,
+              fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
+              customizationDetails: [{ size: 'L', quantity: 3 }],
+            },
+          ],
+        }),
+      );
+    });
+
+    it('rejects a Custom order whose items include a productId', async () => {
+      await expect(
+        service.create({
+          ...guestDto,
+          productDesignMode: ProductDesignMode.Custom,
+          customDesignImages: ['https://cdn.example.com/design.webp'],
+          customPrice: 1_500_000,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockOrderModel).not.toHaveBeenCalled();
+    });
+
+    it('uses customPrice as the order total for a Custom order', async () => {
+      await service.create({
+        ...guestDto,
+        items: [{ customizationDetails: [{ size: 'M', quantity: 5 }] }],
+        productDesignMode: ProductDesignMode.Custom,
+        customDesignImages: ['https://cdn.example.com/design.webp'],
+        customPrice: 1_500_000,
+        discount: 100_000,
+      });
+
+      expect(mockOrderModel).toHaveBeenCalledWith(
+        expect.objectContaining({ totalAmount: 1_400_000, discount: 100_000 }),
+      );
+    });
+
+    it('rejects a Custom order without customPrice', async () => {
+      await expect(
+        service.create({
+          ...guestDto,
+          items: [{ customizationDetails: [{ size: 'M', quantity: 1 }] }],
+          productDesignMode: ProductDesignMode.Custom,
+          customDesignImages: ['https://cdn.example.com/design.webp'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockOrderModel).not.toHaveBeenCalled();
+    });
+
+    it('rejects a Standard order that supplies customPrice', async () => {
+      await expect(
+        service.create({ ...guestDto, customPrice: 1_000 }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockOrderModel).not.toHaveBeenCalled();
+    });
+
+    it('rejects a Standard order item without a productId', async () => {
+      await expect(
+        service.create({
+          ...guestDto,
+          items: [{ customizationDetails: [{ size: 'M', quantity: 1 }] }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockOrderModel).not.toHaveBeenCalled();
     });
 
     it('defaults customDesignImages to an empty array when not supplied', async () => {

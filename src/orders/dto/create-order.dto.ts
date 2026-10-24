@@ -117,6 +117,19 @@ export class CreateOrderDto {
   productDesignMode?: ProductDesignMode;
 
   @ApiPropertyOptional({
+    example: 1500000,
+    minimum: 0,
+    description:
+      'Order price before discounts. Required when productDesignMode is Custom; must be omitted when it is Standard (the price is then computed from catalog products).',
+  })
+  @ValidateIf(
+    (dto: CreateOrderDto) => dto.productDesignMode === ProductDesignMode.Custom,
+  )
+  @IsNumber()
+  @Min(0)
+  customPrice?: number;
+
+  @ApiPropertyOptional({
     type: [String],
     example: [
       'https://cdn.example.com/uploads/custom-design-1.webp',

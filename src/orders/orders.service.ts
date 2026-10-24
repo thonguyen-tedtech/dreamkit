@@ -52,10 +52,48 @@ export class OrdersService {
       );
     }
 
+    const productDesignMode =
+      createOrderDto.productDesignMode ?? ProductDesignMode.Standard;
+    const isCustom = productDesignMode === ProductDesignMode.Custom;
+
+    if (isCustom && createOrderDto.customPrice === undefined) {
+      throw new BadRequestException(
+        'customPrice is required when productDesignMode is Custom',
+      );
+    }
+
+    if (!isCustom && createOrderDto.customPrice !== undefined) {
+      throw new BadRequestException(
+        'customPrice must not be provided when productDesignMode is Standard',
+      );
+    }
+
     const items: OrderItem[] = [];
-    let lineItemSum = 0;
+    let lineItemSum = createOrderDto.customPrice ?? 0;
 
     for (const itemDto of createOrderDto.items) {
+      if (isCustom) {
+        if (itemDto.productId !== undefined) {
+          throw new BadRequestException(
+            'productId must not be provided when productDesignMode is Custom',
+          );
+        }
+
+        items.push({
+          unitPrice: 0,
+          isPreOrder: false,
+          fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
+          customizationDetails: itemDto.customizationDetails,
+        });
+        continue;
+      }
+
+      if (!itemDto.productId) {
+        throw new BadRequestException(
+          'productId is required when productDesignMode is Standard',
+        );
+      }
+
       const product = await this.productsService.findOne(itemDto.productId);
       const unitPrice = product.price;
       const totalQuantity = itemDto.customizationDetails.reduce(
@@ -127,8 +165,6 @@ export class OrdersService {
     }
 
     const orderType = createOrderDto.orderType ?? OrderType.Single;
-    const productDesignMode =
-      createOrderDto.productDesignMode ?? ProductDesignMode.Standard;
     const status =
       productDesignMode === ProductDesignMode.Custom
         ? OrderStatus.IN_PRODUCTION
