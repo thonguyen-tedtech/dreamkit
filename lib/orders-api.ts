@@ -109,7 +109,8 @@ export function mapApiOrderToOrder(apiOrder: ApiOrder): Order {
 }
 
 export interface CreateOrderItemInput {
-  readonly productId: string;
+  /** Catalog product reference; omitted for custom-design orders, which have no catalog product. */
+  readonly productId?: string;
   readonly customizationDetails: readonly OrderCustomizationDetail[];
 }
 
@@ -131,6 +132,8 @@ export interface CreateOrderInput {
   readonly orderType?: OrderType;
   /** Defaults to "standard" on the backend when omitted. */
   readonly productDesignMode?: ProductDesignMode;
+  /** Order price before discounts. Required when productDesignMode is "custom"; must be omitted when "standard". */
+  readonly customPrice?: number;
   /** Links to the custom design images. At least one required when productDesignMode is "custom". */
   readonly customDesignImages?: readonly string[];
 }

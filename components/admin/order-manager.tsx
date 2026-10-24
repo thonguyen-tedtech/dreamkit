@@ -16,6 +16,8 @@ import { OrderCreateForm } from "./order-create-form";
 /** Statuses where a shipping/tracking code is captured before the change is applied. */
 const STATUSES_REQUIRING_TRACKING: readonly OrderStatus[] = ["shipping", "delivered"];
 
+const SECTION_TITLE_CLASS = "text-xs font-medium uppercase tracking-label text-muted";
+
 export function OrderManager() {
   const { orders, deleteOrder } = useStore();
   const [isCreating, setIsCreating] = useState(false);
@@ -116,10 +118,6 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
             {new Date(order.createdAt).toLocaleString("vi-VN")}
           </p>
           <h2 className="mt-1 font-display text-2xl text-foreground">{order.hash}</h2>
-          <p className="mt-2 text-sm text-muted">
-            {order.name ?? "Khách"} · {order.phone ?? "—"}
-            {order.email ? ` · ${order.email}` : ""}
-          </p>
           <p className="mt-2 flex items-center gap-2 text-xs">
             <span className="rounded-full border border-border px-2 py-0.5 text-muted">
               {PAYMENT_METHOD_LABELS[order.paymentMethod]}
@@ -218,40 +216,84 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
         </div>
       </div>
 
-      <ul className="mt-6 border-t border-border pt-4 text-sm">
-        {order.lines.map((line, index) => (
-          <li key={`${order.id}-${line.productId}-${index}`} className="py-2">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-foreground">
-                {line.productName}
-                {line.isPreOrder ? (
-                  <span className="ml-2 rounded-full bg-accent px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-label text-accent-foreground">
-                    Đặt trước
-                  </span>
-                ) : null}
-              </span>
-              <span className="text-muted">{formatPrice(line.lineTotal)}</span>
+      <div className="mt-6 grid gap-4 border-t border-border pt-6 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="rounded-card border border-border bg-background p-4">
+          <h3 className={SECTION_TITLE_CLASS}>Thông tin in ấn</h3>
+          <ul className="mt-3 flex flex-col divide-y divide-border">
+            {order.lines.map((line, index) => (
+              <li
+                key={`${order.id}-${line.productId}-${index}`}
+                className="flex items-start gap-4 py-3 first:pt-0 last:pb-0"
+              >
+                {line.productImage && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={line.productImage}
+                    alt={line.productName}
+                    className="h-16 w-16 shrink-0 rounded-card border border-border object-cover"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-foreground">
+                      {line.productName}
+                      {line.isPreOrder ? (
+                        <span className="ml-2 rounded-full bg-accent px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-label text-accent-foreground">
+                          Đặt trước
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="text-muted">{formatPrice(line.lineTotal)}</span>
+                  </div>
+                  <table className="mt-2 w-full text-left text-xs">
+                    <thead className="text-muted">
+                      <tr>
+                        <th className="py-1 pr-3 font-medium">Tên in</th>
+                        <th className="py-1 pr-3 font-medium">Số áo</th>
+                        <th className="py-1 pr-3 font-medium">Size</th>
+                        <th className="py-1 text-right font-medium">SL</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-foreground">
+                      {line.customizationDetails.map((detail, detailIndex) => (
+                        <tr key={detailIndex} className="border-t border-border">
+                          <td className="py-1 pr-3">{detail.name || "—"}</td>
+                          <td className="py-1 pr-3">{detail.jerseyNumber || "—"}</td>
+                          <td className="py-1 pr-3">{detail.size}</td>
+                          <td className="py-1 text-right tabular-nums">{detail.quantity}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-card border border-border bg-background p-4">
+          <h3 className={SECTION_TITLE_CLASS}>Giao hàng</h3>
+          <dl className="mt-3 flex flex-col gap-3">
+            <div>
+              <dt className="text-xs text-muted">Người nhận</dt>
+              <dd className="mt-0.5 text-foreground">
+                {order.name ?? "Khách"} · {order.phone ?? "—"}
+              </dd>
+              {order.email ? <dd className="text-xs text-muted">{order.email}</dd> : null}
             </div>
-            <ul className="mt-1 flex flex-col gap-0.5 pl-3 text-xs text-muted">
-              {line.customizationDetails.map((detail, detailIndex) => (
-                <li key={detailIndex}>
-                  Size {detail.size}
-                  {detail.name ? ` · ${detail.name}` : ""}
-                  {detail.jerseyNumber ? ` · Số ${detail.jerseyNumber}` : ""} × {detail.quantity}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-
-      {order.address ? (
-        <p className="mt-4 text-sm text-muted">Địa chỉ giao hàng: {order.address}</p>
-      ) : null}
-
-      {order.note ? (
-        <p className="mt-1 whitespace-pre-line text-sm text-muted">Ghi chú: {order.note}</p>
-      ) : null}
+            <div>
+              <dt className="text-xs text-muted">Địa chỉ</dt>
+              <dd className="mt-0.5 text-foreground">{order.address || "—"}</dd>
+            </div>
+            {order.note ? (
+              <div>
+                <dt className="text-xs text-muted">Ghi chú</dt>
+                <dd className="mt-0.5 whitespace-pre-line text-foreground">{order.note}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </section>
+      </div>
 
       <div className="mt-4 flex justify-end">
         <button

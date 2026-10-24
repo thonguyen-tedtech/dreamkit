@@ -42,6 +42,7 @@ export function OrderCreateForm({ onCreated }: OrderCreateFormProps) {
   const [orderType, setOrderType] = useState<OrderType>("single");
   const [productDesignMode, setProductDesignMode] = useState<ProductDesignMode>("standard");
   const [productId, setProductId] = useState("");
+  const [customPrice, setCustomPrice] = useState("");
   const [customImages, setCustomImages] = useState<readonly DraftImage[]>([emptyImage("0")]);
   const [rows, setRows] = useState<readonly DraftCustomization[]>([emptyCustomization("0")]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
@@ -54,12 +55,6 @@ export function OrderCreateForm({ onCreated }: OrderCreateFormProps) {
   const [error, setError] = useState<string | null>(null);
 
   const product = products.find((candidate) => candidate.id === productId);
-
-  useEffect(() => {
-    if (productDesignMode === "custom" && !productId && products.length > 0) {
-      setProductId(products[0].id);
-    }
-  }, [productDesignMode, productId, products]);
 
   useEffect(() => {
     if (orderType === "single") {
@@ -105,8 +100,17 @@ export function OrderCreateForm({ onCreated }: OrderCreateFormProps) {
       return;
     }
 
-    if (!productId) {
+    if (productDesignMode === "standard" && !productId) {
       setError("Vui lòng chọn sản phẩm.");
+      return;
+    }
+
+    const parsedCustomPrice = Number(customPrice);
+    if (
+      productDesignMode === "custom" &&
+      (!customPrice.trim() || !Number.isFinite(parsedCustomPrice) || parsedCustomPrice < 0)
+    ) {
+      setError("Vui lòng nhập giá đơn hàng hợp lệ cho đơn thiết kế riêng.");
       return;
     }
 
@@ -124,7 +128,7 @@ export function OrderCreateForm({ onCreated }: OrderCreateFormProps) {
 
     const orderItems: CreateOrderItemInput[] = [
       {
-        productId,
+        productId: productDesignMode === "standard" ? productId : undefined,
         customizationDetails: validRows.map((row) => ({
           size: row.size,
           name: row.name.trim() || undefined,
@@ -145,6 +149,7 @@ export function OrderCreateForm({ onCreated }: OrderCreateFormProps) {
       note: note.trim() || undefined,
       orderType,
       productDesignMode,
+      customPrice: productDesignMode === "custom" ? parsedCustomPrice : undefined,
       customDesignImages: productDesignMode === "custom" ? validImages : undefined,
     });
     setIsSubmitting(false);
@@ -239,6 +244,21 @@ export function OrderCreateForm({ onCreated }: OrderCreateFormProps) {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          <label className="flex flex-col gap-2">
+            <span className="text-xs font-medium uppercase tracking-label text-muted">
+              Giá đơn hàng (VNĐ)
+            </span>
+            <input
+              type="number"
+              min={0}
+              step={1000}
+              inputMode="numeric"
+              value={customPrice}
+              onChange={(event) => setCustomPrice(event.target.value)}
+              placeholder="Ví dụ: 1500000"
+              className={`${INPUT_CLASS} sm:max-w-xs`}
+            />
+          </label>
           <p className="text-xs font-medium uppercase tracking-label text-muted">
             Ảnh thiết kế
           </p>
