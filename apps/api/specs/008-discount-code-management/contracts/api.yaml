@@ -1,0 +1,305 @@
+openapi: 3.0.3
+info:
+  title: dreamkit-api — Discount Codes (008-discount-code-management)
+  version: 0.1.0
+  description: |
+    Admin-only CRUD for promotional discount codes, plus their redemption at order
+    checkout via `POST /orders`'s `discountCode` field (see the Orders tag).
+
+    - `code` is admin-supplied and normalized to uppercase; unique.
+    - `percent` (1–100) is applied to the order's line-item sum before any flat `discount`.
+    - Redemption is rejected (400) if the code is inactive, unknown, or the order total is
+      below `minOrderTotal`.
+    - `CreateOrderDto` no longer accepts a `status` field — every order starts `pending`.
+
+    **Interactive docs**: `GET /api/docs` (Swagger UI)
+    **Live OpenAPI**: `GET /api/docs-json`
+
+servers:
+  - url: http://localhost:8000/api
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT from POST /auth/login (Authorization header)
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: HttpOnly JWT cookie set by POST /auth/login
+
+  schemas:
+    CreateDiscountCodeDto:
+      type: object
+      required: [code, percent, description, minOrderTotal]
+      properties:
+        code: { type: string, maxLength: 50, example: 'SUMMER10' }
+        percent: { type: integer, minimum: 1, maximum: 100, example: 10 }
+        description: { type: string, maxLength: 500, example: 'Summer 2026 promo' }
+        minOrderTotal: { type: number, minimum: 0, example: 200000 }
+        status:
+          type: string
+          enum: [active, inactive]
+          example: active
+          description: Defaults to active when omitted.
+
+    UpdateDiscountCodeDto:
+      type: object
+      properties:
+        code: { type: string, maxLength: 50 }
+        percent: { type: integer, minimum: 1, maximum: 100 }
+        description: { type: string, maxLength: 500 }
+        minOrderTotal: { type: number, minimum: 0 }
+        status:
+          type: string
+          enum: [active, inactive]
+
+    DiscountCode:
+      type: object
+      properties:
+        _id: { type: string }
+        code: { type: string, example: 'SUMMER10' }
+        percent: { type: integer }
+        description: { type: string }
+        minOrderTotal: { type: number }
+        status:
+          type: string
+          enum: [active, inactive]
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer, minimum: 1, example: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100, example: 20 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    PaginatedDiscountCodesResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscountCode'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    ErrorMessage:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        message: { type: string }
+        error: { type: string }
+
+paths:
+  /discount-codes:
+    post:
+      tags: [DiscountCodes]
+      summary: Create discount code (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDiscountCodeDto'
+      responses:
+        '201':
+          description: Discount code created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscountCode'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '409':
+          description: A discount code with this code already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+    get:
+      tags: [DiscountCodes]
+      summary: List discount codes (admin, paginated)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Paginated discount code list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDiscountCodesResponse'
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+
+  /discount-codes/{id}:
+    get:
+      tags: [DiscountCodes]
+      summary: Get discount code by id (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Discount code details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscountCode'
+        '400':
+          description: Invalid id format
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '404':
+          description: Not found
+    patch:
+      tags: [DiscountCodes]
+      summary: Update discount code (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDiscountCodeDto'
+      responses:
+        '200':
+          description: Updated discount code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscountCode'
+        '400':
+          description: Invalid id format or validation error
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '404':
+          description: Not found
+        '409':
+          description: Another discount code already uses this code
+    delete:
+      tags: [DiscountCodes]
+      summary: Delete discount code (admin)
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: Discount code deleted
+        '400':
+          description: Invalid id format
+        '401':
+          description: Missing or invalid JWT
+        '403':
+          description: Admin role required
+        '404':
+          description: Not found
+
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Create order (guest or member) — now supports discountCode redemption
+      description: |
+        Changes from feature 007: `status` is no longer an accepted field (every order
+        starts `pending`). New optional `discountCode` field — if supplied, it must match
+        an active `DiscountCode` and the order's line-item total must meet its
+        `minOrderTotal`, or the request is rejected with `400`. Also requires `paymentMethod`
+        and, per item, `color`/`size` — see 007-order-guest-checkout/contracts/api.yaml for
+        the full, current `CreateOrderDto`/`CreateOrderItemDto` shape.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items, paymentMethod]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [productId, quantity, color, size]
+                    properties:
+                      productId: { type: string }
+                      quantity: { type: integer, minimum: 1 }
+                      color: { type: string, maxLength: 50, example: 'black' }
+                      size: { type: string, maxLength: 20, example: 'M' }
+                paymentMethod:
+                  type: string
+                  enum: [bank, cash]
+                  example: cash
+                discount:
+                  type: number
+                  minimum: 0
+                  description: Flat amount, applied after any discountCode percent-off.
+                discountCode:
+                  type: string
+                  maxLength: 50
+                  example: 'SUMMER10'
+                  description: Must be an active code whose minOrderTotal the order meets.
+                name: { type: string, maxLength: 100 }
+                phone: { type: string, maxLength: 30 }
+                email: { type: string, format: email }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: Order created
+        '400':
+          description: |
+            Validation error — missing items, missing name/phone for a guest order,
+            insufficient stock, discountCode invalid/inactive/below minimum, or flat
+            discount exceeding the post-discountCode amount.
+        '404':
+          description: Referenced productId not found

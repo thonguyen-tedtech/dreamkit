@@ -1,0 +1,245 @@
+openapi: 3.0.3
+info:
+  title: dreamkit-api — User & Auth
+  version: 0.2.0
+  description: User CRUD with USER/ADMIN roles, register/login JWT auth
+
+servers:
+  - url: http://localhost:8000/api
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RegisterDto:
+      type: object
+      required: [email, name, password, address, phone]
+      properties:
+        email: { type: string, format: email }
+        name: { type: string }
+        password: { type: string, minLength: 6 }
+        address: { type: string }
+        phone: { type: string }
+
+    LoginDto:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    CreateUserDto:
+      allOf:
+        - $ref: '#/components/schemas/RegisterDto'
+        - type: object
+          required: [role]
+          properties:
+            role:
+              type: string
+              enum: [user, admin]
+
+    UpdateUserDto:
+      type: object
+      properties:
+        email: { type: string, format: email }
+        name: { type: string }
+        password: { type: string, minLength: 6 }
+        address: { type: string }
+        phone: { type: string }
+        role:
+          type: string
+          enum: [user, admin]
+
+    UserPublic:
+      type: object
+      properties:
+        _id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [user, admin] }
+        address: { type: string }
+        phone: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        user:
+          $ref: '#/components/schemas/UserPublic'
+
+    RegisterResponse:
+      type: object
+      properties:
+        message: { type: string }
+        email: { type: string }
+
+    VerifyEmailDto:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+
+    VerifyEmailResponse:
+      type: object
+      properties:
+        message: { type: string }
+        email: { type: string }
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Self-service registration (role=user)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: Registered; verification email sent (no JWT until verified)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '409':
+          description: Email already in use
+
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Verify email with token from registration email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailDto'
+      responses:
+        '200':
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyEmailResponse'
+        '401':
+          description: Invalid or expired token
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login with email/password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: JWT access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+        '403':
+          description: Email not verified
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List all users (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Array of UserPublic
+        '403':
+          description: Forbidden
+    post:
+      tags: [Users]
+      summary: Create user with role (admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserDto'
+      responses:
+        '201':
+          description: Created
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Get user (admin or self)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: UserPublic
+        '403':
+          description: Forbidden
+    patch:
+      tags: [Users]
+      summary: Update user (admin or self; self cannot change role)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserDto'
+      responses:
+        '200':
+          description: Updated
+    delete:
+      tags: [Users]
+      summary: Delete user (admin; last admin protected)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: Deleted
+        '403':
+          description: Cannot delete last admin
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Get current user profile (any authenticated role)
+      description: Returns the authenticated user's own profile. Available to both `user` and `admin` roles.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: UserPublic
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '401':
+          description: Unauthorized — missing or invalid JWT
