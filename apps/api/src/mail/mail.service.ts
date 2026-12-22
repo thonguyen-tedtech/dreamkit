@@ -30,7 +30,7 @@ export class MailService {
   }
 
   private buildVerificationUrl(token: string): string {
-    const port = this.configService.get<number>('PORT', 8000);
+    const port = this.configService.get<number>('PORT', 18000);
     return `http://localhost:${port}/api/auth/verify-email (POST with body: { "token": "${token}" })`;
   }
 

@@ -4,9 +4,9 @@ pnpm workspace with three apps and one shared package.
 
 | Path              | Package            | What it is                                         | Dev port |
 | ----------------- | ------------------ | -------------------------------------------------- | -------- |
-| `apps/api`        | `@dreamkit/api`    | NestJS 11 REST API, PostgreSQL (TypeORM) + Redis   | 8000     |
-| `apps/web`        | `@dreamkit/web`    | Next.js storefront                                 | 3000     |
-| `apps/admin`      | `@dreamkit/admin`  | Next.js admin dashboard                            | 3001     |
+| `apps/api`        | `@dreamkit/api`    | NestJS 11 REST API, PostgreSQL (TypeORM) + Redis   | 18000    |
+| `apps/web`        | `@dreamkit/web`    | Next.js storefront                                 | 13000    |
+| `apps/admin`      | `@dreamkit/admin`  | Next.js admin dashboard                            | 13001    |
 | `packages/shared` | `@dreamkit/shared` | API clients, domain types, auth/store providers, UI primitives and the theme CSS shared by web and admin |
 
 Both Next.js apps proxy `/api/*` to the API (`API_PROXY_URL`), so local dev needs no CORS setup.
@@ -25,9 +25,10 @@ cp .env.example .env          # adjust JWT_SECRET / passwords
 docker compose up -d --build  # postgres, redis, api, web, admin
 ```
 
-- Storefront: http://localhost:3000
-- Admin: http://localhost:3001
-- API: http://localhost:8000/api (Swagger at `/api/docs`)
+- Storefront: http://localhost:13000
+- Admin: http://localhost:13001
+- API: http://localhost:18000/api (Swagger at `/api/docs`)
+- PostgreSQL: localhost:15432, Redis: localhost:16379 (standard 5432/6379 inside the Docker network)
 
 The API runs pending database migrations on start-up. To seed data, run the seed scripts from the host against the compose database (see below).
 
@@ -51,9 +52,9 @@ pnpm --filter @dreamkit/api migration:run
 pnpm --filter @dreamkit/api seed:admin   # optional: admin user from ADMIN_EMAIL / ADMIN_PASSWORD
 pnpm --filter @dreamkit/api seed:products
 
-pnpm dev:api     # http://localhost:8000
-pnpm dev:web     # http://localhost:3000
-pnpm dev:admin   # http://localhost:3001
+pnpm dev:api     # http://localhost:18000
+pnpm dev:web     # http://localhost:13000
+pnpm dev:admin   # http://localhost:13001
 # or all three at once: pnpm dev
 ```
 

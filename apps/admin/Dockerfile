@@ -19,11 +19,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 FROM deps AS build
 # NEXT_PUBLIC_* values are inlined into the client bundle, and the /api proxy
 # rewrite is resolved at build time, so these are build arguments.
-ARG API_PROXY_URL=http://api:8000
+ARG API_PROXY_URL=http://api:18000
 ARG NEXT_PUBLIC_API_URL=
 ARG NEXT_PUBLIC_UPLOADS_URL=
-ARG NEXT_PUBLIC_WEB_URL=http://localhost:3000
-ARG NEXT_PUBLIC_ADMIN_URL=http://localhost:3001
+ARG NEXT_PUBLIC_WEB_URL=http://localhost:13000
+ARG NEXT_PUBLIC_ADMIN_URL=http://localhost:13001
 ENV API_PROXY_URL=$API_PROXY_URL \
     NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_UPLOADS_URL=$NEXT_PUBLIC_UPLOADS_URL \
@@ -34,11 +34,11 @@ COPY apps/admin apps/admin
 RUN pnpm --filter @dreamkit/admin build
 
 FROM node:${NODE_VERSION}-slim AS runner
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3001 HOSTNAME=0.0.0.0
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=13001 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/admin/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/admin/.next/static ./apps/admin/.next/static
 COPY --from=build --chown=node:node /repo/apps/admin/public ./apps/admin/public
 USER node
-EXPOSE 3001
+EXPOSE 13001
 CMD ["node", "apps/admin/server.js"]

@@ -10,7 +10,7 @@ export class RedisService implements OnModuleDestroy {
   constructor(configService: ConfigService) {
     const url = configService.get<string>(
       'REDIS_URL',
-      'redis://localhost:6379',
+      'redis://localhost:16379',
     );
     this.client = new Redis(url, {
       maxRetriesPerRequest: 1,

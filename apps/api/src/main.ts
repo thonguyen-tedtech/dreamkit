@@ -9,7 +9,7 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const swaggerPath = configureApp(app);
 
-  const port = configService.get<number>('PORT', 8000);
+  const port = configService.get<number>('PORT', 18000);
   await app.listen(port);
 
   if (swaggerPath) {

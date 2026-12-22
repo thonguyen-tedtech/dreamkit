@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
-const apiProxyOrigin = process.env.API_PROXY_URL ?? "http://localhost:8000";
+const apiProxyOrigin = process.env.API_PROXY_URL ?? "http://localhost:18000";
 
 const nextConfig: NextConfig = {
   output: "standalone",

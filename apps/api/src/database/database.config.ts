@@ -2,7 +2,7 @@ import { join } from 'path';
 import { DataSourceOptions } from 'typeorm';
 
 export const DEFAULT_DATABASE_URL =
-  'postgres://dreamkit:dreamkit@localhost:5432/dreamkit';
+  'postgres://dreamkit:dreamkit@localhost:15432/dreamkit';
 
 /**
  * Connection options shared by the Nest app (`TypeOrmModule`) and the

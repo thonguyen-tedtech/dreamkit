@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-- `pnpm start:dev` — run with watch mode (port from `PORT` env, default 8000)
+- `pnpm start:dev` — run with watch mode (port from `PORT` env, default 18000)
 - `pnpm build` — `nest build`
 - `pnpm lint` — ESLint with `--fix` over `src`, `apps`, `libs`, `test`
 - `pnpm test` — Jest unit tests (rootDir `src`, matches `*.spec.ts`)

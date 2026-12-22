@@ -41,10 +41,10 @@ jobs:
             ghcr.io/${{ github.repository }}-${{ matrix.app }}:${{ github.sha }}
           # Only the Next.js apps read these; NEXT_PUBLIC_* are inlined at build time.
           build-args: |
-            API_PROXY_URL=${{ vars.API_PROXY_URL || 'http://api:8000' }}
+            API_PROXY_URL=${{ vars.API_PROXY_URL || 'http://api:18000' }}
             NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL }}
             NEXT_PUBLIC_UPLOADS_URL=${{ secrets.NEXT_PUBLIC_UPLOADS_URL }}
-            NEXT_PUBLIC_WEB_URL=${{ vars.NEXT_PUBLIC_WEB_URL || 'http://localhost:3000' }}
-            NEXT_PUBLIC_ADMIN_URL=${{ vars.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001' }}
+            NEXT_PUBLIC_WEB_URL=${{ vars.NEXT_PUBLIC_WEB_URL || 'http://localhost:13000' }}
+            NEXT_PUBLIC_ADMIN_URL=${{ vars.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:13001' }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}

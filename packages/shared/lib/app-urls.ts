@@ -4,11 +4,11 @@
  * Both values are inlined at build time (NEXT_PUBLIC_*).
  */
 export const WEB_URL = trimTrailingSlash(
-  process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000",
+  process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:13000",
 );
 
 export const ADMIN_URL = trimTrailingSlash(
-  process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:3001",
+  process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:13001",
 );
 
 export function webUrl(path = "/"): string {

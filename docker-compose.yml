@@ -4,11 +4,11 @@
 name: dreamkit
 
 x-next-build-args: &next-build-args
-  API_PROXY_URL: http://api:8000
+  API_PROXY_URL: http://api:18000
   NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
   NEXT_PUBLIC_UPLOADS_URL: ${NEXT_PUBLIC_UPLOADS_URL:-}
-  NEXT_PUBLIC_WEB_URL: ${NEXT_PUBLIC_WEB_URL:-http://localhost:3000}
-  NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://localhost:3001}
+  NEXT_PUBLIC_WEB_URL: ${NEXT_PUBLIC_WEB_URL:-http://localhost:13000}
+  NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://localhost:13001}
 
 services:
   postgres:
@@ -19,7 +19,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dreamkit}
       POSTGRES_DB: ${POSTGRES_DB:-dreamkit}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-15432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -32,7 +32,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${REDIS_PORT:-16379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -51,7 +51,7 @@ services:
         required: false
     environment:
       NODE_ENV: production
-      PORT: 8000
+      PORT: 18000
       DATABASE_URL: postgres://${POSTGRES_USER:-dreamkit}:${POSTGRES_PASSWORD:-dreamkit}@postgres:5432/${POSTGRES_DB:-dreamkit}
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-change-me}
@@ -62,9 +62,9 @@ services:
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-dreamkit-local}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-placeholder}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-placeholder}
-      AWS_S3_PUBLIC_URL: ${AWS_S3_PUBLIC_URL:-http://localhost:8000/uploads}
+      AWS_S3_PUBLIC_URL: ${AWS_S3_PUBLIC_URL:-http://localhost:18000/uploads}
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "${API_PORT:-8000}:18000"
     volumes:
       - api-uploads:/app/public/uploads
     depends_on:
@@ -80,7 +80,7 @@ services:
       args: *next-build-args
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "${WEB_PORT:-3000}:13000"
     depends_on:
       - api
 
@@ -91,7 +91,7 @@ services:
       args: *next-build-args
     restart: unless-stopped
     ports:
-      - "${ADMIN_PORT:-3001}:3001"
+      - "${ADMIN_PORT:-3001}:13001"
     depends_on:
       - api
 

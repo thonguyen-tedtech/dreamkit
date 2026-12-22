@@ -9,7 +9,7 @@ import type { NextConfig } from "next";
  */
 const isGithubPages = process.env.GITHUB_PAGES === "true";
 const repository = "dreamkit";
-const apiProxyOrigin = process.env.API_PROXY_URL ?? "http://localhost:8000";
+const apiProxyOrigin = process.env.API_PROXY_URL ?? "http://localhost:18000";
 
 const nextConfig: NextConfig = {
   ...(isGithubPages ? { output: "export" as const } : { output: "standalone" }),
