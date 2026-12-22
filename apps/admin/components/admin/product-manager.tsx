@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
+import { useAuth } from "@/components/auth/auth-context";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { useToast } from "@dreamkit/shared/components/ui/toast-context";
@@ -74,7 +74,7 @@ function toInput(product: Product): ProductInput {
 }
 
 export function ProductManager() {
-  const { accessToken } = useAuthModal();
+  const { accessToken } = useAuth();
   const { showToast } = useToast();
   const { products, refreshProducts } = useStore();
   const [draft, setDraft] = useState<Product>(EMPTY_PRODUCT);

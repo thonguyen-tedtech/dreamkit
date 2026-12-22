@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
+import { useAuth } from "@/components/auth/auth-context";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { LoadingOverlay, Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { useToast } from "@dreamkit/shared/components/ui/toast-context";
@@ -10,7 +10,7 @@ import { cn } from "@dreamkit/shared/lib/cn";
 import type { Contact } from "@dreamkit/shared/lib/types";
 
 export function ContactManager() {
-  const { accessToken } = useAuthModal();
+  const { accessToken } = useAuth();
   const { showToast } = useToast();
   const [contacts, setContacts] = useState<readonly Contact[]>([]);
   const [isLoading, setIsLoading] = useState(true);

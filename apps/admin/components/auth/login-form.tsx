@@ -1,51 +1,49 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button } from "../ui/button";
-import { Spinner } from "../ui/spinner";
-import { useToast } from "../ui/toast-context";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import {
   isValid,
   validateLogin,
   type FieldErrors,
   type LoginValues,
-} from "../../lib/auth-validation";
-import type { AuthUser } from "../../lib/types";
-import { useAuthModal } from "./auth-modal-context";
+} from "@dreamkit/shared/lib/auth-validation";
+import type { AuthUser } from "@dreamkit/shared/lib/types";
+import { useAuth } from "./auth-context";
 import { TextField } from "./text-field";
 
 const EMPTY: LoginValues = { email: "", password: "" };
 
 interface LoginFormProps {
-  onSuccess: (user: AuthUser) => void;
+  readonly onSuccess: (user: AuthUser) => void;
 }
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
-  const { authenticate, login } = useAuthModal();
-  const { showToast } = useToast();
+  const { signIn } = useAuth();
   const [values, setValues] = useState<LoginValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors<LoginValues>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFormError(null);
+
     const nextErrors = validateLogin(values);
     setErrors(nextErrors);
-
     if (!isValid(nextErrors)) {
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const result = await authenticate(values);
+      const result = await signIn(values);
       if (!result.ok) {
-        showToast(result.message, "error");
+        setFormError(result.message);
         return;
       }
-
-      login(result.session);
-      onSuccess(result.session.user);
+      onSuccess(result.user);
     } finally {
       setIsSubmitting(false);
     }
@@ -53,17 +51,24 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+      {formError ? (
+        <p
+          role="alert"
+          className="rounded-card border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {formError}
+        </p>
+      ) : null}
       <TextField
         label="Email"
         name="email"
         type="email"
         autoComplete="email"
+        autoFocus
         value={values.email}
         error={errors.email}
-        onChange={(event) =>
-          setValues((current) => ({ ...current, email: event.target.value }))
-        }
-        placeholder="ban@dreamkit.vn"
+        onChange={(event) => setValues((current) => ({ ...current, email: event.target.value }))}
+        placeholder="admin@dreamkit.vn"
       />
       <TextField
         label="Mật khẩu"
@@ -77,16 +82,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         }
         placeholder="••••••••"
       />
-
-      <div className="flex items-center justify-between">
-        <label className="flex items-center gap-2 text-xs text-muted">
-          <input type="checkbox" name="remember" className="size-4 rounded border-border" />
-          Ghi nhớ mật khẩu
-        </label>
-        <a href="#" className="text-xs text-foreground underline-offset-4 hover:underline">
-          Quên mật khẩu?
-        </a>
-      </div>
 
       <Button type="submit" size="lg" className="mt-1 w-full" disabled={isSubmitting}>
         {isSubmitting ? <Spinner /> : null}

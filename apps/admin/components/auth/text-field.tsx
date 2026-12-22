@@ -1,5 +1,5 @@
 import { useId, type ComponentPropsWithoutRef } from "react";
-import { cn } from "../../lib/cn";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface TextFieldProps extends ComponentPropsWithoutRef<"input"> {
   label: string;

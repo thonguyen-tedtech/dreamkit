@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/auth-context";
 import { AdminGuard } from "./admin-guard";
 import { AdminNav } from "./admin-nav";
 import { Container } from "@dreamkit/shared/components/ui/container";
@@ -11,6 +13,14 @@ interface AdminShellProps {
 }
 
 export function AdminShell({ children }: AdminShellProps) {
+  const router = useRouter();
+  const { user, logout } = useAuth();
+
+  function handleLogout() {
+    logout();
+    router.replace("/login/");
+  }
+
   return (
     <AdminGuard>
       <div className="min-h-screen bg-background">
@@ -22,12 +32,24 @@ export function AdminShell({ children }: AdminShellProps) {
               </Link>
               <p className="text-xs text-muted">Quản lý sản phẩm và đơn hàng</p>
             </div>
-            <Link
-              href={webUrl("/")}
-              className="text-xs font-medium uppercase tracking-label text-foreground underline-offset-4 hover:underline"
-            >
-              Về cửa hàng
-            </Link>
+            <div className="flex items-center gap-5">
+              <Link
+                href={webUrl("/")}
+                className="hidden text-xs font-medium uppercase tracking-label text-foreground underline-offset-4 hover:underline sm:inline"
+              >
+                Về cửa hàng
+              </Link>
+              {user ? (
+                <span className="hidden text-xs text-muted md:inline">{user.email}</span>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-card border border-foreground px-4 py-2 text-xs font-medium uppercase tracking-label text-foreground transition-colors hover:cursor-pointer hover:bg-foreground hover:text-background"
+              >
+                Đăng xuất
+              </button>
+            </div>
           </Container>
         </header>
 

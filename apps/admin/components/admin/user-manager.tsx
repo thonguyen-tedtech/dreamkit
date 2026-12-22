@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
+import { useAuth } from "@/components/auth/auth-context";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { LoadingOverlay, Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { useToast } from "@dreamkit/shared/components/ui/toast-context";
@@ -14,7 +14,7 @@ const ROLE_LABELS: Readonly<Record<UserRole, string>> = {
 };
 
 export function UserManager() {
-  const { accessToken, user: currentUser } = useAuthModal();
+  const { accessToken, user: currentUser } = useAuth();
   const { showToast } = useToast();
   const [users, setUsers] = useState<readonly User[]>([]);
   const [isLoading, setIsLoading] = useState(true);

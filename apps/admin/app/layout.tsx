@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
-import { AuthModalProvider } from "@dreamkit/shared/components/auth/auth-modal-provider";
-import { StoreProvider } from "@dreamkit/shared/components/store/store-provider";
 import { ToastProvider } from "@dreamkit/shared/components/ui/toast-provider";
+import { AuthProvider } from "@/components/auth/auth-provider";
+import { AdminStoreProvider } from "@/components/admin/admin-store-provider";
 import "./globals.css";
 
 const inter = Inter({
@@ -38,9 +38,9 @@ export default function RootLayout({
     <html lang="vi" className={`${inter.variable} ${playfair.variable}`}>
       <body className="min-h-screen antialiased">
         <ToastProvider>
-          <AuthModalProvider>
-            <StoreProvider>{children}</StoreProvider>
-          </AuthModalProvider>
+          <AuthProvider>
+            <AdminStoreProvider>{children}</AdminStoreProvider>
+          </AuthProvider>
         </ToastProvider>
       </body>
     </html>

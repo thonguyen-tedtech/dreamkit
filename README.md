@@ -7,10 +7,10 @@ pnpm workspace with three apps and one shared package.
 | `apps/api`        | `@dreamkit/api`    | NestJS 11 REST API, PostgreSQL (TypeORM) + Redis   | 18000    |
 | `apps/web`        | `@dreamkit/web`    | Next.js storefront                                 | 13000    |
 | `apps/admin`      | `@dreamkit/admin`  | Next.js admin dashboard                            | 13001    |
-| `packages/shared` | `@dreamkit/shared` | API clients, domain types, auth/store providers, UI primitives and the theme CSS shared by web and admin |
+| `packages/shared` | `@dreamkit/shared` | API clients, domain types, the store provider, UI primitives and the theme CSS shared by web and admin |
 
 Both Next.js apps proxy `/api/*` to the API (`API_PROXY_URL`), so local dev needs no CORS setup.
-The storefront and the admin are separate origins. Cross-app links use `NEXT_PUBLIC_WEB_URL` and `NEXT_PUBLIC_ADMIN_URL`. An admin who signs in on the storefront is sent to the admin app. The admin app has its own sign-in.
+The storefront has no customer accounts: checkout and pre-orders are guest orders, and customers follow an order at `/track-order` with its tracking code. Only admins sign in, at the admin app's `/login` page; any other admin page redirects there without an admin session. Cross-app links use `NEXT_PUBLIC_WEB_URL` and `NEXT_PUBLIC_ADMIN_URL`.
 
 ## Requirements
 

@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { useToast } from "@dreamkit/shared/components/ui/toast-context";
-import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
 import { applyDiscountCode, type DiscountApplyFailureReason } from "@dreamkit/shared/lib/discount-codes";
 import { validateDiscountCodeApi } from "@dreamkit/shared/lib/discount-codes-api";
 import { COLOR_META, formatPrice } from "@dreamkit/shared/lib/products";
@@ -35,7 +34,6 @@ interface AppliedDiscount {
 export function CartView() {
   const { items, subtotal, count, removeItem, setQuantity, clear } = useCart();
   const { showToast } = useToast();
-  const { isAuthenticated } = useAuthModal();
   const [orderHash, setOrderHash] = useState<string | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<"idle" | "customize" | "payment">("idle");
   const [customizations, setCustomizations] = useState<Record<string, LineCustomization>>({});
@@ -104,11 +102,6 @@ export function CartView() {
           <Link href="/shop" className={cn(LINK_BUTTON_CLASS)}>
             Tiếp tục mua sắm
           </Link>
-          {isAuthenticated ? (
-            <Link href="/account" className={cn(LINK_BUTTON_CLASS)}>
-              Xem đơn hàng
-            </Link>
-          ) : null}
         </div>
       </div>
     );

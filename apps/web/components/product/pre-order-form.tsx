@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { QuantityStepper } from "@/components/cart/cart-view";
-import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { Modal } from "@dreamkit/shared/components/ui/modal";
@@ -28,7 +27,6 @@ const INPUT_CLASS =
 /** Modal form collecting size/color/qty + contact details, submitted as a single-item order. */
 export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormProps) {
   const { createOrder } = useStore();
-  const { user } = useAuthModal();
   const [selectedColor, setSelectedColor] = useState<ColorKey>(product.primaryColor);
   const [selectedSize, setSelectedSize] = useState<ProductSize>("M");
   const [quantity, setQuantity] = useState(1);
@@ -44,9 +42,9 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
   } = useForm<PreOrderFormType>({
     resolver: zodResolver(preOrderFormSchema),
     defaultValues: {
-      name: user?.name ?? "",
-      phone: user?.phone ?? "",
-      address: user?.address ?? "",
+      name: "",
+      phone: "",
+      address: "",
       note: "",
     },
   });

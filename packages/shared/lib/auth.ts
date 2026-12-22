@@ -1,12 +1,9 @@
-import { ADMIN_URL } from "./app-urls";
 import type { AuthSession } from "./auth-api";
 import type { AuthUser } from "./types";
 
 export const SESSION_STORAGE_KEY = "dreamkit-session";
 export const SESSION_COOKIE_KEY = "dreamkit-session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
-/** Admin dashboard home: a separate app, so this is an absolute URL. */
-export const ADMIN_HOME_PATH = `${ADMIN_URL}/`;
 
 export function parseSession(value: unknown): AuthSession | null {
   if (typeof value !== "object" || value === null) {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useAuthModal } from "../auth/auth-modal-context";
 import { useToast } from "../ui/toast-context";
 import {
   createOrderApi,
@@ -17,12 +16,17 @@ import { StoreContext, type StoreContextValue } from "./store-context";
 
 /**
  * Central client store for the backend-hosted product catalogue and orders.
- * Orders require a signed-in session (own orders for members, all for admins);
- * signed-out visitors simply see an empty order list.
+ * Listing and managing orders needs an access token (the admin app passes the
+ * signed-in admin's); without one the order list stays empty and new orders
+ * are placed as guest orders.
  */
-export function StoreProvider({ children }: { children: ReactNode }) {
+interface StoreProviderProps {
+  readonly children: ReactNode;
+  readonly accessToken?: string | null;
+}
+
+export function StoreProvider({ children, accessToken = null }: StoreProviderProps) {
   const { showToast } = useToast();
-  const { accessToken } = useAuthModal();
   const [products, setProducts] = useState<readonly Product[]>([]);
   const [orders, setOrders] = useState<readonly Order[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
