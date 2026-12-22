@@ -26,6 +26,25 @@ export async function parseApiError(response: Response): Promise<string> {
   return response.statusText || "Đã xảy ra lỗi. Vui lòng thử lại.";
 }
 
+/**
+ * Recursively removes `null` object properties. The PostgreSQL API returns
+ * empty optional columns as `null`, while the frontend models use optional
+ * (`undefined`) fields.
+ */
+export function dropNulls(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(dropNulls);
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, entry]) => entry !== null)
+        .map(([key, entry]) => [key, dropNulls(entry)]),
+    );
+  }
+  return value;
+}
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
@@ -51,7 +70,7 @@ export async function apiFetch<T>(
       return { ok: true, data: undefined as T };
     }
 
-    const data = (await response.json()) as T;
+    const data = dropNulls(await response.json()) as T;
     return { ok: true, data };
   } catch {
     return {

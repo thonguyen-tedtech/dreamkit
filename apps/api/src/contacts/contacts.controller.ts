@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Query,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -20,7 +21,6 @@ import {
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../common/enums/user-role.enum';
-import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { BEARER_AUTH_SCHEME, COOKIE_AUTH_SCHEME } from '../swagger';
 import { ContactsService } from './contacts.service';
 import { CreateContactDto } from './dto/create-contact.dto';
@@ -47,7 +47,7 @@ export class ContactsController {
     const contact = await this.contactsService.create(createContactDto);
     return {
       id: contact.id,
-      createdAt: contact.get('createdAt') as Date,
+      createdAt: contact.createdAt,
     };
   }
 
@@ -78,7 +78,7 @@ export class ContactsController {
   @ApiOkResponse({ description: 'Contact details' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.contactsService.findOne(id);
   }
 
@@ -91,7 +91,7 @@ export class ContactsController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   updateStatus(
-    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateContactStatusDto: UpdateContactStatusDto,
   ) {
     return this.contactsService.updateStatus(id, updateContactStatusDto);

@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { DiscountCodesModule } from '../discount-codes/discount-codes.module';
 import { ProductsModule } from '../products/products.module';
 import { OrdersService } from './orders.service';
 import { OrdersController } from './orders.controller';
-import { Order, OrderSchema } from './entities/order.entity';
+import { Order, OrderItem } from './entities/order.entity';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: Order.name, schema: OrderSchema }]),
+    TypeOrmModule.forFeature([Order, OrderItem]),
     ProductsModule,
     DiscountCodesModule,
   ],

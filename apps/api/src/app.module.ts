@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { join } from 'path';
+import {
+  DEFAULT_DATABASE_URL,
+  POSTGRES_UUID_OPTIONS,
+} from './database/database.config';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
@@ -19,13 +24,17 @@ import { RedisModule } from './redis/redis.module';
       isGlobal: true,
       envFilePath: '.env',
     }),
-    MongooseModule.forRootAsync({
+    TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        uri: configService.get<string>(
-          'MONGODB_URI',
-          'mongodb://localhost:27017/dreamkit',
-        ),
+        type: 'postgres' as const,
+        url: configService.get<string>('DATABASE_URL', DEFAULT_DATABASE_URL),
+        ...POSTGRES_UUID_OPTIONS,
+        autoLoadEntities: true,
+        synchronize: false,
+        migrations: [join(__dirname, 'database', 'migrations', '*.{ts,js}')],
+        migrationsRun:
+          configService.get<string>('DB_MIGRATIONS_RUN', 'true') === 'true',
       }),
     }),
     RedisModule,

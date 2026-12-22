@@ -1,14 +1,18 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { getConnectionToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
-import { Connection } from 'mongoose';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
+import { DataSource } from 'typeorm';
+import { DiscountCodeStatus } from '../src/common/enums/discount-code-status.enum';
+import { ProductType } from '../src/common/enums/product-type.enum';
 import { UserRole } from '../src/common/enums/user-role.enum';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
+import { User } from '../src/users/entities/user.entity';
+import { Product } from '../src/products/entities/product.entity';
+import { DiscountCode } from '../src/discount-codes/entities/discount-code.entity';
 
 const BCRYPT_SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
 
@@ -23,13 +27,13 @@ async function createAuthToken(
   app: INestApplication<App>,
   role: UserRole,
 ): Promise<{ token: string; userId: string }> {
-  const connection = app.get<Connection>(getConnectionToken());
+  const connection = app.get(DataSource);
   const jwtService = app.get(JwtService);
   const email = `e2e-orders-${role}-${Date.now()}-${Math.random()
     .toString(36)
     .slice(2)}@test.local`;
 
-  const insertResult = await connection.collection('users').insertOne({
+  const insertResult = await connection.getRepository(User).save({
     email,
     name: `E2E Orders ${role}`,
     password: await bcrypt.hash('secret123', BCRYPT_SALT_ROUNDS),
@@ -39,7 +43,7 @@ async function createAuthToken(
     isEmailVerified: true,
   });
 
-  const userId = insertResult.insertedId.toString();
+  const userId = insertResult.id;
 
   return {
     token: jwtService.sign({ sub: userId, email, role }),
@@ -51,20 +55,20 @@ async function seedProduct(
   app: INestApplication<App>,
   stock = 10,
 ): Promise<string> {
-  const connection = app.get<Connection>(getConnectionToken());
+  const connection = app.get(DataSource);
 
-  const insertResult = await connection.collection('products').insertOne({
+  const insertResult = await connection.getRepository(Product).save({
     name: 'Orders E2E Jersey',
     price: 100_000,
     category: 'Set quần áo bóng đá',
     colors: ['blue'],
     primaryColor: 'blue',
     image: '/uploads/orders-e2e.jpg',
-    type: 'set',
+    type: ProductType.Set,
     stock,
   });
 
-  return insertResult.insertedId.toString();
+  return insertResult.id;
 }
 
 async function seedDiscountCode(
@@ -73,22 +77,22 @@ async function seedDiscountCode(
     code: string;
     percent?: number;
     minOrderTotal?: number;
-    status?: string;
+    status?: DiscountCodeStatus;
   },
 ): Promise<void> {
-  const connection = app.get<Connection>(getConnectionToken());
+  const connection = app.get(DataSource);
 
-  await connection.collection('discountcodes').insertOne({
+  await connection.getRepository(DiscountCode).save({
     code: overrides.code,
     percent: overrides.percent ?? 10,
     description: 'E2E discount code',
     minOrderTotal: overrides.minOrderTotal ?? 0,
-    status: overrides.status ?? 'active',
+    status: overrides.status ?? DiscountCodeStatus.Active,
   });
 }
 
 interface OrderBody {
-  _id: string;
+  id: string;
   user: unknown;
   hash: string;
   totalAmount: number;
@@ -200,8 +204,8 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         })
         .expect(201);
 
-      const body = response.body as OrderBody & { user: { _id: string } };
-      expect(body.user._id).toBe(userId);
+      const body = response.body as OrderBody & { user: { id: string } };
+      expect(body.user.id).toBe(userId);
     });
 
     it('two orders created back-to-back have distinct hash values', async () => {
@@ -346,7 +350,10 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
     it('rejects an inactive discountCode', async () => {
       const productId = await seedProduct(app);
       const code = `E2EINACTIVE${Date.now()}`;
-      await seedDiscountCode(app, { code, status: 'inactive' });
+      await seedDiscountCode(app, {
+        code,
+        status: DiscountCodeStatus.Inactive,
+      });
 
       await request(app.getHttpServer())
         .post('/api/orders')
@@ -396,7 +403,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
     it('rejects list and detail without a JWT', async () => {
       await request(app.getHttpServer()).get('/api/orders').expect(401);
       await request(app.getHttpServer())
-        .get('/api/orders/507f1f77bcf86cd799439011')
+        .get('/api/orders/3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f')
         .expect(401);
     });
 
@@ -415,14 +422,14 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         })
         .expect(201);
 
-      const orderAId = (orderA.body as OrderBody)._id;
+      const orderAId = (orderA.body as OrderBody).id;
 
       const listA = await request(app.getHttpServer())
         .get('/api/orders')
         .set('Authorization', `Bearer ${memberA.token}`)
         .expect(200);
 
-      const listAIds = (listA.body as OrderBody[]).map((o) => o._id);
+      const listAIds = (listA.body as OrderBody[]).map((o) => o.id);
       expect(listAIds).toContain(orderAId);
 
       const listB = await request(app.getHttpServer())
@@ -430,7 +437,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .set('Authorization', `Bearer ${memberB.token}`)
         .expect(200);
 
-      const listBIds = (listB.body as OrderBody[]).map((o) => o._id);
+      const listBIds = (listB.body as OrderBody[]).map((o) => o.id);
       expect(listBIds).not.toContain(orderAId);
 
       await request(app.getHttpServer())
@@ -454,7 +461,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         })
         .expect(201);
 
-      const guestOrderId = (guestOrder.body as OrderBody)._id;
+      const guestOrderId = (guestOrder.body as OrderBody).id;
 
       await request(app.getHttpServer())
         .get(`/api/orders/${guestOrderId}`)
@@ -479,7 +486,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         })
         .expect(201);
 
-      const { _id: orderId, hash } = created.body as OrderBody;
+      const { id: orderId, hash } = created.body as OrderBody;
 
       const updated = await request(app.getHttpServer())
         .patch(`/api/orders/${orderId}`)
@@ -517,7 +524,7 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         })
         .expect(201);
 
-      const orderId = (created.body as OrderBody)._id;
+      const orderId = (created.body as OrderBody).id;
 
       await request(app.getHttpServer())
         .patch(`/api/orders/${orderId}`)

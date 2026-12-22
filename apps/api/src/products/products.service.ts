@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { PaginatedResult } from '../common/interfaces/paginated-result.interface';
+import { toPaginatedResult } from '../common/pagination.util';
 import { RedisService } from '../redis/redis.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import {
@@ -11,23 +12,13 @@ import {
   ListProductsQueryDto,
 } from './dto/list-products-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
-import {
-  CollectionImage,
-  CollectionImageDocument,
-} from './entities/collection-image.entity';
-import {
-  ProductImage,
-  ProductImageDocument,
-} from './entities/product-image.entity';
-import { Product, ProductDocument } from './entities/product.entity';
+import { CollectionImage } from './entities/collection-image.entity';
+import { ProductImage } from './entities/product-image.entity';
+import { Product } from './entities/product.entity';
 
-type PlainRecord = Record<string, unknown>;
 type PositionedImageDto = { url: string; color: string; position?: number };
-type PositionedImageDocument = {
-  product: Types.ObjectId;
-  toJSON(): unknown;
-};
-type PositionedImageModel = Model<PositionedImageDocument>;
+type PositionedImage = ProductImage | CollectionImage;
+type PositionedImageRepository = Repository<PositionedImage>;
 
 const PRODUCT_LIST_CACHE_PREFIX = 'products:list:';
 const PRODUCT_IMAGES_CACHE_PREFIX = 'products:images:';
@@ -39,12 +30,12 @@ export class ProductsService {
   private readonly cacheTtlSeconds: number;
 
   constructor(
-    @InjectModel(Product.name)
-    private readonly productModel: Model<ProductDocument>,
-    @InjectModel(ProductImage.name)
-    private readonly productImageModel: Model<ProductImageDocument>,
-    @InjectModel(CollectionImage.name)
-    private readonly collectionImageModel: Model<CollectionImageDocument>,
+    @InjectRepository(Product)
+    private readonly productRepository: Repository<Product>,
+    @InjectRepository(ProductImage)
+    private readonly productImageRepository: Repository<ProductImage>,
+    @InjectRepository(CollectionImage)
+    private readonly collectionImageRepository: Repository<CollectionImage>,
     private readonly redisService: RedisService,
     configService: ConfigService,
   ) {
@@ -56,27 +47,28 @@ export class ProductsService {
     );
   }
 
-  async create(createProductDto: CreateProductDto): Promise<ProductDocument> {
+  async create(createProductDto: CreateProductDto): Promise<Product> {
     const { images, collectionImages, ...productData } = createProductDto;
-    const product = new this.productModel({
-      ...productData,
-      isNew: createProductDto.isNew ?? false,
-      stock: createProductDto.stock ?? 0,
-    });
-    const savedProduct = await product.save();
+    const savedProduct = await this.productRepository.save(
+      this.productRepository.create({
+        ...productData,
+        isNew: createProductDto.isNew ?? false,
+        stock: createProductDto.stock ?? 0,
+      }),
+    );
 
     if (images?.length) {
       await this.replaceRelatedImages(
-        this.productImageModel,
-        product._id,
+        this.productImageRepository,
+        savedProduct.id,
         images,
       );
     }
 
     if (collectionImages?.length) {
       await this.replaceRelatedImages(
-        this.collectionImageModel,
-        product._id,
+        this.collectionImageRepository,
+        savedProduct.id,
         collectionImages,
       );
     }
@@ -88,45 +80,35 @@ export class ProductsService {
 
   async findAll(
     query: ListProductsQueryDto = {},
-  ): Promise<PaginatedResult<PlainRecord>> {
+  ): Promise<PaginatedResult<Product>> {
     const page = query.page ?? DEFAULT_PRODUCT_PAGE;
     const limit = query.limit ?? DEFAULT_PRODUCT_LIMIT;
     const cacheKey = this.listCacheKey(page, limit);
 
     const cached =
-      await this.redisService.getJson<PaginatedResult<PlainRecord>>(cacheKey);
+      await this.redisService.getJson<PaginatedResult<Product>>(cacheKey);
     if (cached) {
       return cached;
     }
 
-    const skip = (page - 1) * limit;
-    const [data, total] = await Promise.all([
-      this.productModel
-        .find()
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .exec(),
-      this.productModel.countDocuments().exec(),
-    ]);
+    const [data, total] = await this.productRepository.findAndCount({
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
 
-    const result: PaginatedResult<PlainRecord> = {
-      data: data.map((product) => product.toJSON() as unknown as PlainRecord),
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages: total === 0 ? 0 : Math.ceil(total / limit),
-      },
-    };
+    const result = toPaginatedResult(data, total, page, limit);
 
     await this.redisService.setJson(cacheKey, result, this.cacheTtlSeconds);
 
     return result;
   }
 
-  async findOne(id: string): Promise<ProductDocument> {
-    const product = await this.productModel.findById(id).exec();
+  async findOne(id: string, manager?: EntityManager): Promise<Product> {
+    const repository = manager
+      ? manager.getRepository(Product)
+      : this.productRepository;
+    const product = await repository.findOneBy({ id });
 
     if (!product) {
       throw new NotFoundException(`Product with id "${id}" not found`);
@@ -138,45 +120,54 @@ export class ProductsService {
   async update(
     id: string,
     updateProductDto: UpdateProductDto,
-  ): Promise<ProductDocument> {
+  ): Promise<Product> {
     const { images, collectionImages, ...productData } = updateProductDto;
 
-    const product = await this.productModel
-      .findByIdAndUpdate(id, productData, { new: true })
-      .exec();
-
-    if (!product) {
-      throw new NotFoundException(`Product with id "${id}" not found`);
-    }
+    const product = await this.findOne(id);
+    Object.assign(product, productData);
+    const savedProduct = await this.productRepository.save(product);
 
     if (images) {
-      await this.replaceRelatedImages(
-        this.productImageModel,
-        product._id,
-        images,
-      );
+      await this.replaceRelatedImages(this.productImageRepository, id, images);
     }
 
     if (collectionImages) {
       await this.replaceRelatedImages(
-        this.collectionImageModel,
-        product._id,
+        this.collectionImageRepository,
+        id,
         collectionImages,
       );
     }
 
-    await Promise.all([
-      this.invalidateListCache(),
-      this.invalidateImagesCache(id),
-      this.invalidateCollectionImagesCache(id),
-    ]);
+    await this.invalidateProductCaches(id);
 
-    return product;
+    return savedProduct;
   }
 
-  async findImagesByProduct(productId: string): Promise<PlainRecord[]> {
+  /**
+   * Atomically decrements stock only when enough is left, so two concurrent
+   * orders can never oversell. Returns false when stock was insufficient.
+   * Callers must invalidate caches (see `invalidateProductCaches`) once the
+   * surrounding transaction commits.
+   */
+  async decrementStock(
+    id: string,
+    quantity: number,
+    manager: EntityManager,
+  ): Promise<boolean> {
+    const result = await manager
+      .createQueryBuilder()
+      .update(Product)
+      .set({ stock: () => `"stock" - :quantity` })
+      .where('id = :id AND stock >= :quantity', { id, quantity })
+      .execute();
+
+    return (result.affected ?? 0) > 0;
+  }
+
+  async findImagesByProduct(productId: string): Promise<PositionedImage[]> {
     return this.findRelatedImagesByProduct(
-      this.productImageModel,
+      this.productImageRepository,
       PRODUCT_IMAGES_CACHE_PREFIX,
       productId,
     );
@@ -184,9 +175,9 @@ export class ProductsService {
 
   async findImagesByProducts(
     productIds: string[],
-  ): Promise<Map<string, PlainRecord[]>> {
+  ): Promise<Map<string, PositionedImage[]>> {
     return this.findRelatedImagesByProducts(
-      this.productImageModel,
+      this.productImageRepository,
       PRODUCT_IMAGES_CACHE_PREFIX,
       productIds,
     );
@@ -194,9 +185,9 @@ export class ProductsService {
 
   async findCollectionImagesByProduct(
     productId: string,
-  ): Promise<PlainRecord[]> {
+  ): Promise<PositionedImage[]> {
     return this.findRelatedImagesByProduct(
-      this.collectionImageModel,
+      this.collectionImageRepository,
       PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX,
       productId,
     );
@@ -204,75 +195,70 @@ export class ProductsService {
 
   async findCollectionImagesByProducts(
     productIds: string[],
-  ): Promise<Map<string, PlainRecord[]>> {
+  ): Promise<Map<string, PositionedImage[]>> {
     return this.findRelatedImagesByProducts(
-      this.collectionImageModel,
+      this.collectionImageRepository,
       PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX,
       productIds,
     );
   }
 
   async remove(id: string): Promise<void> {
-    const result = await this.productModel.findByIdAndDelete(id).exec();
+    // product_images / collection_images rows go with it (ON DELETE CASCADE).
+    const result = await this.productRepository.delete({ id });
 
-    if (!result) {
+    if (!result.affected) {
       throw new NotFoundException(`Product with id "${id}" not found`);
     }
 
-    const productId = new Types.ObjectId(id);
-    await Promise.all([
-      this.productImageModel.deleteMany({ product: productId }).exec(),
-      this.collectionImageModel.deleteMany({ product: productId }).exec(),
-    ]);
+    await this.invalidateProductCaches(id);
+  }
 
+  async invalidateProductCaches(...productIds: string[]): Promise<void> {
     await Promise.all([
       this.invalidateListCache(),
-      this.invalidateImagesCache(id),
-      this.invalidateCollectionImagesCache(id),
+      ...productIds.flatMap((productId) => [
+        this.invalidateImagesCache(productId),
+        this.invalidateCollectionImagesCache(productId),
+      ]),
     ]);
   }
 
   private async findRelatedImagesByProduct(
-    model: PositionedImageModel,
+    repository: PositionedImageRepository,
     cachePrefix: string,
     productId: string,
-  ): Promise<PlainRecord[]> {
+  ): Promise<PositionedImage[]> {
     const cacheKey = `${cachePrefix}${productId}`;
-    const cached = await this.redisService.getJson<PlainRecord[]>(cacheKey);
+    const cached = await this.redisService.getJson<PositionedImage[]>(cacheKey);
     if (cached) {
       return cached;
     }
 
-    const images = await model
-      .find({ product: new Types.ObjectId(productId) })
-      .sort({ position: 1 })
-      .exec();
+    const images = await repository.find({
+      where: { productId },
+      order: { position: 'ASC' },
+    });
 
-    const plainImages = images.map(
-      (image) => image.toJSON() as unknown as PlainRecord,
-    );
-    await this.redisService.setJson(
-      cacheKey,
-      plainImages,
-      this.cacheTtlSeconds,
-    );
+    await this.redisService.setJson(cacheKey, images, this.cacheTtlSeconds);
 
-    return plainImages;
+    return images;
   }
 
   private async findRelatedImagesByProducts(
-    model: PositionedImageModel,
+    repository: PositionedImageRepository,
     cachePrefix: string,
     productIds: string[],
-  ): Promise<Map<string, PlainRecord[]>> {
-    const imagesByProduct = new Map<string, PlainRecord[]>();
+  ): Promise<Map<string, PositionedImage[]>> {
+    const imagesByProduct = new Map<string, PositionedImage[]>();
 
     if (!productIds.length) {
       return imagesByProduct;
     }
 
     const keys = productIds.map((id) => `${cachePrefix}${id}`);
-    const cachedValues = await this.redisService.mgetJson<PlainRecord[]>(keys);
+    const cachedValues =
+      await this.redisService.mgetJson<PositionedImage[]>(keys);
 
     const idsNeedingFetch: string[] = [];
     productIds.forEach((id, index) => {
@@ -285,21 +271,18 @@ export class ProductsService {
     });
 
     if (idsNeedingFetch.length) {
-      const objectIds = idsNeedingFetch.map((id) => new Types.ObjectId(id));
-      const images = await model
-        .find({ product: { $in: objectIds } })
-        .sort({ position: 1 })
-        .exec();
+      const images = await repository.find({
+        where: { productId: In(idsNeedingFetch) },
+        order: { position: 'ASC' },
+      });
 
-      const freshByProduct = new Map<string, PlainRecord[]>();
+      const freshByProduct = new Map<string, PositionedImage[]>();
       for (const image of images) {
-        const plain = image.toJSON() as unknown as PlainRecord;
-        const key = image.product.toString();
-        const existing = freshByProduct.get(key);
+        const existing = freshByProduct.get(image.productId);
         if (existing) {
-          existing.push(plain);
+          existing.push(image);
         } else {
-          freshByProduct.set(key, [plain]);
+          freshByProduct.set(image.productId, [image]);
         }
       }
 
@@ -320,19 +303,19 @@ export class ProductsService {
   }
 
   private async replaceRelatedImages(
-    model: PositionedImageModel,
-    productId: Types.ObjectId,
+    repository: PositionedImageRepository,
+    productId: string,
     images: PositionedImageDto[],
   ): Promise<void> {
-    await model.deleteMany({ product: productId }).exec();
+    await repository.delete({ productId });
 
     if (!images.length) {
       return;
     }
 
-    await model.insertMany(
+    await repository.insert(
       images.map((image, index) => ({
-        product: productId,
+        productId,
         url: image.url,
         color: image.color,
         position: image.position ?? index,

@@ -1,18 +1,11 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { DiscountCodesService } from './discount-codes.service';
 import { DiscountCodesController } from './discount-codes.controller';
-import {
-  DiscountCode,
-  DiscountCodeSchema,
-} from './entities/discount-code.entity';
+import { DiscountCode } from './entities/discount-code.entity';
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([
-      { name: DiscountCode.name, schema: DiscountCodeSchema },
-    ]),
-  ],
+  imports: [TypeOrmModule.forFeature([DiscountCode])],
   controllers: [DiscountCodesController],
   providers: [DiscountCodesService],
   exports: [DiscountCodesService],

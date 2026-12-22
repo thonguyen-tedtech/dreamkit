@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   Query,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -23,7 +24,6 @@ import {
 } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../common/enums/user-role.enum';
-import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { BEARER_AUTH_SCHEME, COOKIE_AUTH_SCHEME } from '../swagger';
 import { DiscountCodesService } from './discount-codes.service';
 import { CreateDiscountCodeDto } from './dto/create-discount-code.dto';
@@ -63,7 +63,7 @@ export class DiscountCodesController {
   @ApiOperation({ summary: 'Get discount code by id (admin)' })
   @ApiOkResponse({ description: 'Discount code details' })
   @ApiNotFoundResponse({ description: 'Discount code not found' })
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.discountCodesService.findOne(id);
   }
 
@@ -75,7 +75,7 @@ export class DiscountCodesController {
     description: 'Another discount code already uses this code',
   })
   update(
-    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDiscountCodeDto: UpdateDiscountCodeDto,
   ) {
     return this.discountCodesService.update(id, updateDiscountCodeDto);
@@ -85,7 +85,7 @@ export class DiscountCodesController {
   @ApiOperation({ summary: 'Delete discount code (admin)' })
   @ApiNoContentResponse({ description: 'Discount code deleted' })
   @ApiNotFoundResponse({ description: 'Discount code not found' })
-  remove(@Param('id', ParseObjectIdPipe) id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.discountCodesService.remove(id);
   }
 }

@@ -4,9 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Not, Repository } from 'typeorm';
 import { PaginatedResult } from '../common/interfaces/paginated-result.interface';
+import { toPaginatedResult } from '../common/pagination.util';
 import { DiscountCodeStatus } from '../common/enums/discount-code-status.enum';
 import { CreateDiscountCodeDto } from './dto/create-discount-code.dto';
 import {
@@ -15,16 +16,13 @@ import {
   ListDiscountCodesQueryDto,
 } from './dto/list-discount-codes-query.dto';
 import { UpdateDiscountCodeDto } from './dto/update-discount-code.dto';
-import {
-  DiscountCode,
-  DiscountCodeDocument,
-} from './entities/discount-code.entity';
+import { DiscountCode } from './entities/discount-code.entity';
 
 @Injectable()
 export class DiscountCodesService {
   constructor(
-    @InjectModel(DiscountCode.name)
-    private readonly discountCodeModel: Model<DiscountCodeDocument>,
+    @InjectRepository(DiscountCode)
+    private readonly discountCodeRepository: Repository<DiscountCode>,
   ) {}
 
   private normalizeCode(code: string): string {
@@ -33,54 +31,41 @@ export class DiscountCodesService {
 
   async create(
     createDiscountCodeDto: CreateDiscountCodeDto,
-  ): Promise<DiscountCodeDocument> {
+  ): Promise<DiscountCode> {
     const code = this.normalizeCode(createDiscountCodeDto.code);
 
-    const existing = await this.discountCodeModel.findOne({ code }).exec();
+    const existing = await this.discountCodeRepository.findOneBy({ code });
 
     if (existing) {
       throw new ConflictException(`Discount code "${code}" already exists`);
     }
 
-    const discountCode = new this.discountCodeModel({
+    const discountCode = this.discountCodeRepository.create({
       ...createDiscountCodeDto,
       code,
       status: createDiscountCodeDto.status ?? DiscountCodeStatus.Active,
     });
 
-    return discountCode.save();
+    return this.discountCodeRepository.save(discountCode);
   }
 
   async findAll(
     query: ListDiscountCodesQueryDto = {},
-  ): Promise<PaginatedResult<DiscountCodeDocument>> {
+  ): Promise<PaginatedResult<DiscountCode>> {
     const page = query.page ?? DEFAULT_DISCOUNT_CODE_PAGE;
     const limit = query.limit ?? DEFAULT_DISCOUNT_CODE_LIMIT;
-    const skip = (page - 1) * limit;
 
-    const [data, total] = await Promise.all([
-      this.discountCodeModel
-        .find()
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .exec(),
-      this.discountCodeModel.countDocuments().exec(),
-    ]);
+    const [data, total] = await this.discountCodeRepository.findAndCount({
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
 
-    return {
-      data,
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages: total === 0 ? 0 : Math.ceil(total / limit),
-      },
-    };
+    return toPaginatedResult(data, total, page, limit);
   }
 
-  async findOne(id: string): Promise<DiscountCodeDocument> {
-    const discountCode = await this.discountCodeModel.findById(id).exec();
+  async findOne(id: string): Promise<DiscountCode> {
+    const discountCode = await this.discountCodeRepository.findOneBy({ id });
 
     if (!discountCode) {
       throw new NotFoundException(`Discount code with id "${id}" not found`);
@@ -92,16 +77,17 @@ export class DiscountCodesService {
   async update(
     id: string,
     updateDiscountCodeDto: UpdateDiscountCodeDto,
-  ): Promise<DiscountCodeDocument> {
+  ): Promise<DiscountCode> {
     const update: UpdateDiscountCodeDto & { code?: string } = {
       ...updateDiscountCodeDto,
     };
 
     if (update.code) {
       const code = this.normalizeCode(update.code);
-      const conflicting = await this.discountCodeModel
-        .findOne({ code, _id: { $ne: id } })
-        .exec();
+      const conflicting = await this.discountCodeRepository.findOneBy({
+        code,
+        id: Not(id),
+      });
 
       if (conflicting) {
         throw new ConflictException(`Discount code "${code}" already exists`);
@@ -110,21 +96,15 @@ export class DiscountCodesService {
       update.code = code;
     }
 
-    const discountCode = await this.discountCodeModel
-      .findByIdAndUpdate(id, update, { new: true })
-      .exec();
-
-    if (!discountCode) {
-      throw new NotFoundException(`Discount code with id "${id}" not found`);
-    }
-
-    return discountCode;
+    const discountCode = await this.findOne(id);
+    Object.assign(discountCode, update);
+    return this.discountCodeRepository.save(discountCode);
   }
 
   async remove(id: string): Promise<void> {
-    const result = await this.discountCodeModel.findByIdAndDelete(id).exec();
+    const result = await this.discountCodeRepository.delete({ id });
 
-    if (!result) {
+    if (!result.affected) {
       throw new NotFoundException(`Discount code with id "${id}" not found`);
     }
   }
@@ -132,12 +112,13 @@ export class DiscountCodesService {
   async resolveForCheckout(
     code: string,
     orderTotal: number,
-  ): Promise<DiscountCodeDocument> {
+  ): Promise<DiscountCode> {
     const normalized = this.normalizeCode(code);
 
-    const discountCode = await this.discountCodeModel
-      .findOne({ code: normalized, status: DiscountCodeStatus.Active })
-      .exec();
+    const discountCode = await this.discountCodeRepository.findOneBy({
+      code: normalized,
+      status: DiscountCodeStatus.Active,
+    });
 
     if (!discountCode) {
       throw new BadRequestException(

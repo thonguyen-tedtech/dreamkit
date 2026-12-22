@@ -10,7 +10,7 @@ import {
 } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { Response } from 'express';
-import { UserDocument } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
@@ -64,7 +64,7 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
   @ApiForbiddenResponse({ description: 'Email not verified' })
   login(
-    @CurrentUser() user: UserDocument,
+    @CurrentUser() user: User,
     @Body() _loginDto: LoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {

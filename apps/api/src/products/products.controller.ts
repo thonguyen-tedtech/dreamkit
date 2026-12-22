@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   Query,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -22,14 +23,13 @@ import {
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../common/enums/user-role.enum';
-import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { BEARER_AUTH_SCHEME, COOKIE_AUTH_SCHEME } from '../swagger';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { ListProductsQueryDto } from './dto/list-products-query.dto';
 import { PaginatedProductsResponseDto } from './dto/paginated-products-response.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { ProductDocument } from './entities/product.entity';
+import { Product } from './entities/product.entity';
 
 @ApiTags('Products')
 @Controller('products')
@@ -63,7 +63,7 @@ export class ProductsController {
   })
   async findAll(@Query() query: ListProductsQueryDto) {
     const result = await this.productsService.findAll(query);
-    const productIds = result.data.map((product) => String(product._id));
+    const productIds = result.data.map((product) => product.id);
     const [imagesByProduct, collectionImagesByProduct] = await Promise.all([
       this.productsService.findImagesByProducts(productIds),
       this.productsService.findCollectionImagesByProducts(productIds),
@@ -72,7 +72,7 @@ export class ProductsController {
     return {
       ...result,
       data: result.data.map((product) => {
-        const id = String(product._id);
+        const id = product.id;
         return {
           ...product,
           images: imagesByProduct.get(id) ?? [],
@@ -86,7 +86,7 @@ export class ProductsController {
   @Get(':id')
   @ApiOperation({ summary: 'Get product by id', security: [] })
   @ApiOkResponse({ description: 'Product details' })
-  async findOne(@Param('id', ParseObjectIdPipe) id: string) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
     const product = await this.productsService.findOne(id);
     return this.withImages(product);
   }
@@ -100,7 +100,7 @@ export class ProductsController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   async update(
-    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateProductDto: UpdateProductDto,
   ) {
     const product = await this.productsService.update(id, updateProductDto);
@@ -115,15 +115,15 @@ export class ProductsController {
   @ApiNoContentResponse({ description: 'Product deleted' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  remove(@Param('id', ParseObjectIdPipe) id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.productsService.remove(id);
   }
 
-  private async withImages(product: ProductDocument) {
+  private async withImages(product: Product) {
     const [images, collectionImages] = await Promise.all([
       this.productsService.findImagesByProduct(product.id),
       this.productsService.findCollectionImagesByProduct(product.id),
     ]);
-    return { ...product.toObject(), images, collectionImages };
+    return { ...product, images, collectionImages };
   }
 }

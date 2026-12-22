@@ -1,8 +1,8 @@
-import { Types } from 'mongoose';
 import { ProductType } from '../../src/common/enums/product-type.enum';
 
 export interface ProductSeedRecord {
-  _id: Types.ObjectId;
+  /** Stable uuid so re-running the seed upserts instead of duplicating. */
+  id: string;
   name: string;
   price: number;
   category: string;
@@ -17,7 +17,7 @@ export interface ProductSeedRecord {
 /** Catalog seed data from `product.example.js` (image paths relative to UPLOADS_BASE_URL). */
 export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
   {
-    _id: new Types.ObjectId('000000000000000000000001'),
+    id: '00000000-0000-4000-8000-000000000001',
     name: 'Set quần áo bóng đá Concept Da Nang Storm Green',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -28,7 +28,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000002'),
+    id: '00000000-0000-4000-8000-000000000002',
     name: 'Set quần áo bóng đá Concept Da Nang Storm Black',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -39,7 +39,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000003'),
+    id: '00000000-0000-4000-8000-000000000003',
     name: 'Set quần áo bóng đá Concept Da Nang Storm White',
     price: 220_000,
     category: 'Set quần áo bóng đá',
@@ -50,7 +50,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000004'),
+    id: '00000000-0000-4000-8000-000000000004',
     name: 'Set quần áo bóng đá Concept Da Nang Storm Orange',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -61,7 +61,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000005'),
+    id: '00000000-0000-4000-8000-000000000005',
     name: 'Set quần áo bóng đá Concept Da Nang Storm blue',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -72,7 +72,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000006'),
+    id: '00000000-0000-4000-8000-000000000006',
     name: 'Set quần áo bóng đá Concept Danang Away',
     price: 210_000,
     category: 'Áo bóng đá',
@@ -83,7 +83,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000007'),
+    id: '00000000-0000-4000-8000-000000000007',
     name: 'Set quần áo bóng đá Concept GOAT 1',
     price: 220_000,
     category: 'Áo bóng đá',
@@ -94,7 +94,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000008'),
+    id: '00000000-0000-4000-8000-000000000008',
     name: 'Set quần áo bóng đá Concept Thailand',
     price: 210_000,
     category: 'Áo bóng đá',
@@ -105,7 +105,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000009'),
+    id: '00000000-0000-4000-8000-000000000009',
     name: 'Vietnam Jersey – Sắp xếp lại giang sơn',
     price: 365_000,
     category: 'Áo Jersey',
@@ -117,7 +117,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    _id: new Types.ObjectId('00000000000000000000000a'),
+    id: '00000000-0000-4000-8000-00000000000a',
     name: 'Set quần áo bóng đá – Concept An Giang',
     price: 220_000,
     category: 'Set quần áo bóng đá',
@@ -128,7 +128,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('00000000000000000000000b'),
+    id: '00000000-0000-4000-8000-00000000000b',
     name: 'Set quần áo bóng đá Concept England',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -139,7 +139,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('00000000000000000000000c'),
+    id: '00000000-0000-4000-8000-00000000000c',
     name: 'Set quần áo bóng đá – Việt Nam Rừng Vàng Biển Bạc',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -150,7 +150,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('00000000000000000000000d'),
+    id: '00000000-0000-4000-8000-00000000000d',
     name: 'Set quần áo bóng đá Concept Brazil',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -161,7 +161,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('00000000000000000000000e'),
+    id: '00000000-0000-4000-8000-00000000000e',
     name: 'Set quần áo bóng đá Concept Tây Ban Nha',
     price: 210_000,
     category: 'Set quần áo bóng đá',
@@ -172,7 +172,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('00000000000000000000000f'),
+    id: '00000000-0000-4000-8000-00000000000f',
     name: 'Set quần áo bóng đá Concept GOAT',
     price: 210_000,
     category: 'Áo bóng đá',
@@ -183,7 +183,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    _id: new Types.ObjectId('000000000000000000000010'),
+    id: '00000000-0000-4000-8000-000000000010',
     name: 'Set quần áo bóng đá Concept Argentina',
     price: 220_000,
     category: 'Áo bóng đá',

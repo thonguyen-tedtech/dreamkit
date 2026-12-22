@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -21,12 +22,11 @@ import {
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../common/enums/user-role.enum';
-import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { BEARER_AUTH_SCHEME, COOKIE_AUTH_SCHEME } from '../swagger';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UserDocument } from './entities/user.entity';
+import { User } from './entities/user.entity';
 
 @ApiTags('Users')
 @ApiBearerAuth(BEARER_AUTH_SCHEME)
@@ -58,7 +58,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Get current user profile' })
   @ApiOkResponse({ description: 'Authenticated user profile' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
-  getMe(@CurrentUser() user: UserDocument) {
+  getMe(@CurrentUser() user: User) {
     return this.usersService.getProfile(user.id);
   }
 
@@ -68,7 +68,7 @@ export class UsersController {
   @ApiOkResponse({ description: 'User profile' })
   @ApiNotFoundResponse({ description: 'User not found' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.findOne(id);
   }
 
@@ -79,7 +79,7 @@ export class UsersController {
   @ApiNotFoundResponse({ description: 'User not found' })
   @ApiForbiddenResponse({ description: 'Admin role required or last admin' })
   update(
-    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateUserDto: UpdateUserDto,
   ) {
     return this.usersService.update(id, updateUserDto);
@@ -90,7 +90,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Delete user (admin)' })
   @ApiOkResponse({ description: 'User deleted' })
   @ApiForbiddenResponse({ description: 'Cannot delete last admin' })
-  remove(@Param('id', ParseObjectIdPipe) id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.remove(id);
   }
 }

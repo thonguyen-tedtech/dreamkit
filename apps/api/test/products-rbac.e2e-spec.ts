@@ -1,14 +1,14 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { getConnectionToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
-import { Connection } from 'mongoose';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
+import { DataSource } from 'typeorm';
 import { UserRole } from '../src/common/enums/user-role.enum';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
+import { User } from '../src/users/entities/user.entity';
 
 const BCRYPT_SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
 
@@ -37,11 +37,13 @@ async function createAuthToken(
   app: INestApplication<App>,
   role: UserRole,
 ): Promise<string> {
-  const connection = app.get<Connection>(getConnectionToken());
+  const connection = app.get(DataSource);
   const jwtService = app.get(JwtService);
-  const email = `e2e-${role}-${Date.now()}@test.local`;
+  const email = `e2e-${role}-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2)}@test.local`;
 
-  const insertResult = await connection.collection('users').insertOne({
+  const insertResult = await connection.getRepository(User).save({
     email,
     name: `E2E ${role}`,
     password: await bcrypt.hash('secret123', BCRYPT_SALT_ROUNDS),
@@ -52,7 +54,7 @@ async function createAuthToken(
   });
 
   return jwtService.sign({
-    sub: insertResult.insertedId.toString(),
+    sub: insertResult.id,
     email,
     role,
   });
@@ -146,7 +148,7 @@ describe('Products RBAC (e2e)', () => {
 
   it('GET /api/products/:id returns 404 for unknown id', () => {
     return request(app.getHttpServer())
-      .get('/api/products/507f1f77bcf86cd799439011')
+      .get('/api/products/3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f')
       .expect(404);
   });
 
@@ -237,7 +239,7 @@ describe('Products RBAC (e2e)', () => {
       .send(productPayload)
       .expect(201);
 
-    const productId = (createResponse.body as { _id: string })._id;
+    const productId = (createResponse.body as { id: string }).id;
 
     await request(app.getHttpServer())
       .patch(`/api/products/${productId}`)

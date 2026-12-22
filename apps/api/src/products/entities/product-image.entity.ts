@@ -1,21 +1,23 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { BaseEntity } from '../../database/base.entity';
+import { Product } from './product.entity';
 
-export type ProductImageDocument = HydratedDocument<ProductImage>;
+@Entity('product_images')
+export class ProductImage extends BaseEntity {
+  @Index()
+  @Column({ type: 'uuid' })
+  productId: string;
 
-@Schema({ timestamps: true })
-export class ProductImage {
-  @Prop({ type: Types.ObjectId, ref: 'Product', required: true, index: true })
-  product: Types.ObjectId;
+  @ManyToOne(() => Product, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'productId' })
+  product?: Product;
 
-  @Prop({ required: true })
+  @Column()
   url: string;
 
-  @Prop({ required: true })
+  @Column()
   color: string;
 
-  @Prop({ required: true, default: 0 })
+  @Column({ type: 'integer', default: 0 })
   position: number;
 }
-
-export const ProductImageSchema = SchemaFactory.createForClass(ProductImage);

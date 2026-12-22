@@ -73,7 +73,7 @@ The API MUST remain responsive and resource-efficient under expected load.
   forbidden.
 - Performance regressions MUST be identified in plan/review before merge.
 
-**Rationale**: NestJS + MongoDB can scale, but undisciplined queries and
+**Rationale**: NestJS + PostgreSQL can scale, but undisciplined queries and
 blocking code undermine latency and stability.
 
 ### IV. Security & Data Integrity
@@ -86,7 +86,7 @@ User data and business invariants MUST be protected by default.
   forbidNonWhitelisted, transform).
 - Secrets MUST live in environment variables (`.env`), never committed to source
   control.
-- MongoDB ObjectIds MUST be validated on route params and DTO references.
+- UUID primary keys MUST be validated on route params (`ParseUUIDPipe`) and DTO references (`@IsUUID()`).
 - Order creation MUST enforce stock checks and atomic updates where possible.
 - Authentication/authorization requirements MUST be explicit in specs before
   implementation.
@@ -101,7 +101,7 @@ Prefer the simplest correct solution; avoid speculative abstraction.
 - YAGNI: do not build features, abstractions, or config not required by the
   current spec.
 - New dependencies MUST justify their cost; prefer built-in or existing stack
-  choices (NestJS, Mongoose, class-validator).
+  choices (NestJS, TypeORM, class-validator).
 - Scope creep in PRs MUST be rejected or split into separate changes.
 - Complexity beyond these principles MUST be documented in the plan's
   Complexity Tracking table with rejected alternatives.
@@ -113,7 +113,7 @@ Prefer the simplest correct solution; avoid speculative abstraction.
 ### Stack & Conventions
 
 - **Runtime**: Node.js with NestJS 11, TypeScript 5.x
-- **Database**: MongoDB via Mongoose (`@nestjs/mongoose`)
+- **Database**: PostgreSQL via TypeORM (`@nestjs/typeorm`), schema changes through migrations in `src/database/migrations`
 - **Config**: `@nestjs/config` with `.env` / `.env.example`
 - **Naming**: `camelCase` (vars/functions/files), `PascalCase` (classes/types),
   `UPPER_SNAKE_CASE` (constants/env vars)

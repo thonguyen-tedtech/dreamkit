@@ -1,10 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
-import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { ContactStatus } from '../common/enums/contact-status.enum';
 import { ContactsService } from './contacts.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { Contact } from './entities/contact.entity';
+
+const CONTACT_ID = '3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f';
 
 describe('ContactsService', () => {
   let service: ContactsService;
@@ -16,33 +18,30 @@ describe('ContactsService', () => {
   };
 
   const savedContact = {
-    _id: '507f1f77bcf86cd799439011',
+    id: CONTACT_ID,
     ...createDto,
     status: ContactStatus.Unread,
   };
 
-  const mockContactModel = Object.assign(
-    jest.fn().mockImplementation((dto: CreateContactDto) => ({
-      ...dto,
-      save: jest.fn().mockResolvedValue(savedContact),
-    })),
-    {
-      find: jest.fn(),
-      findById: jest.fn(),
-      findByIdAndUpdate: jest.fn(),
-      countDocuments: jest.fn(),
-    },
-  );
+  const mockContactRepository = {
+    create: jest.fn((dto: CreateContactDto) => ({ ...dto })),
+    save: jest.fn(),
+    findAndCount: jest.fn(),
+    findOneBy: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockContactRepository.save.mockImplementation((entity: object) =>
+      Promise.resolve({ ...savedContact, ...entity }),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContactsService,
         {
-          provide: getModelToken(Contact.name),
-          useValue: mockContactModel,
+          provide: getRepositoryToken(Contact),
+          useValue: mockContactRepository,
         },
       ],
     }).compile();
@@ -54,28 +53,22 @@ describe('ContactsService', () => {
     it('saves a contact with default unread status', async () => {
       const result = await service.create(createDto);
 
+      expect(mockContactRepository.create).toHaveBeenCalledWith(createDto);
       expect(result).toEqual(savedContact);
     });
   });
 
   describe('findAll', () => {
     it('returns paginated contacts with metadata', async () => {
-      const chain = {
-        sort: jest.fn().mockReturnThis(),
-        skip: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue([savedContact]),
-      };
-      mockContactModel.find.mockReturnValue(chain);
-      mockContactModel.countDocuments.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(1),
-      });
+      mockContactRepository.findAndCount.mockResolvedValue([[savedContact], 1]);
 
       const result = await service.findAll({ page: 1, limit: 20 });
 
-      expect(chain.sort).toHaveBeenCalledWith({ createdAt: -1 });
-      expect(chain.skip).toHaveBeenCalledWith(0);
-      expect(chain.limit).toHaveBeenCalledWith(20);
+      expect(mockContactRepository.findAndCount).toHaveBeenCalledWith({
+        order: { createdAt: 'DESC' },
+        skip: 0,
+        take: 20,
+      });
       expect(result.data).toEqual([savedContact]);
       expect(result.meta).toEqual({
         page: 1,
@@ -86,42 +79,33 @@ describe('ContactsService', () => {
     });
 
     it('uses default pagination when query is empty', async () => {
-      const chain = {
-        sort: jest.fn().mockReturnThis(),
-        skip: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue([]),
-      };
-      mockContactModel.find.mockReturnValue(chain);
-      mockContactModel.countDocuments.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(0),
-      });
+      mockContactRepository.findAndCount.mockResolvedValue([[], 0]);
 
       const result = await service.findAll();
 
-      expect(chain.skip).toHaveBeenCalledWith(0);
-      expect(chain.limit).toHaveBeenCalledWith(20);
+      expect(mockContactRepository.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 0, take: 20 }),
+      );
       expect(result.meta.totalPages).toBe(0);
     });
   });
 
   describe('findOne', () => {
     it('returns the contact when it exists', async () => {
-      mockContactModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(savedContact),
+      mockContactRepository.findOneBy.mockResolvedValue(savedContact);
+
+      const result = await service.findOne(CONTACT_ID);
+
+      expect(mockContactRepository.findOneBy).toHaveBeenCalledWith({
+        id: CONTACT_ID,
       });
-
-      const result = await service.findOne('507f1f77bcf86cd799439011');
-
       expect(result).toEqual(savedContact);
     });
 
     it('throws NotFoundException when the contact does not exist', async () => {
-      mockContactModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
-      });
+      mockContactRepository.findOneBy.mockResolvedValue(null);
 
-      await expect(service.findOne('507f1f77bcf86cd799439011')).rejects.toThrow(
+      await expect(service.findOne(CONTACT_ID)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -129,32 +113,25 @@ describe('ContactsService', () => {
 
   describe('updateStatus', () => {
     it('updates status to read', async () => {
-      mockContactModel.findByIdAndUpdate.mockReturnValue({
-        exec: jest
-          .fn()
-          .mockResolvedValue({ ...savedContact, status: ContactStatus.Read }),
-      });
+      mockContactRepository.findOneBy.mockResolvedValue({ ...savedContact });
 
-      const result = await service.updateStatus('507f1f77bcf86cd799439011', {
+      const result = await service.updateStatus(CONTACT_ID, {
         status: ContactStatus.Read,
       });
 
-      expect(mockContactModel.findByIdAndUpdate).toHaveBeenCalledWith(
-        '507f1f77bcf86cd799439011',
-        { status: ContactStatus.Read },
-        { new: true },
+      expect(mockContactRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: CONTACT_ID, status: ContactStatus.Read }),
       );
       expect(result.status).toBe(ContactStatus.Read);
     });
 
     it('is idempotent when the contact is already read', async () => {
-      mockContactModel.findByIdAndUpdate.mockReturnValue({
-        exec: jest
-          .fn()
-          .mockResolvedValue({ ...savedContact, status: ContactStatus.Read }),
+      mockContactRepository.findOneBy.mockResolvedValue({
+        ...savedContact,
+        status: ContactStatus.Read,
       });
 
-      const result = await service.updateStatus('507f1f77bcf86cd799439011', {
+      const result = await service.updateStatus(CONTACT_ID, {
         status: ContactStatus.Read,
       });
 
@@ -162,15 +139,12 @@ describe('ContactsService', () => {
     });
 
     it('throws NotFoundException when the contact does not exist', async () => {
-      mockContactModel.findByIdAndUpdate.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
-      });
+      mockContactRepository.findOneBy.mockResolvedValue(null);
 
       await expect(
-        service.updateStatus('507f1f77bcf86cd799439011', {
-          status: ContactStatus.Read,
-        }),
+        service.updateStatus(CONTACT_ID, { status: ContactStatus.Read }),
       ).rejects.toThrow(NotFoundException);
+      expect(mockContactRepository.save).not.toHaveBeenCalled();
     });
   });
 });

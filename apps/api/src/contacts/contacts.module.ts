@@ -1,13 +1,11 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ContactsService } from './contacts.service';
 import { ContactsController } from './contacts.controller';
-import { Contact, ContactSchema } from './entities/contact.entity';
+import { Contact } from './entities/contact.entity';
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([{ name: Contact.name, schema: ContactSchema }]),
-  ],
+  imports: [TypeOrmModule.forFeature([Contact])],
   controllers: [ContactsController],
   providers: [ContactsService],
   exports: [ContactsService],

@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -25,9 +26,8 @@ import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { UserRole } from '../common/enums/user-role.enum';
-import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { BEARER_AUTH_SCHEME, COOKIE_AUTH_SCHEME } from '../swagger';
-import { UserDocument } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
@@ -49,10 +49,7 @@ export class OrdersController {
     security: [],
   })
   @ApiCreatedResponse({ description: 'Order created' })
-  create(
-    @Body() createOrderDto: CreateOrderDto,
-    @CurrentUser() user?: UserDocument,
-  ) {
+  create(@Body() createOrderDto: CreateOrderDto, @CurrentUser() user?: User) {
     return this.ordersService.create(createOrderDto, user);
   }
 
@@ -69,7 +66,7 @@ export class OrdersController {
   @ApiOperation({ summary: 'List orders (member: own orders, admin: all)' })
   @ApiOkResponse({ description: 'Order list' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
-  findAll(@CurrentUser() user: UserDocument) {
+  findAll(@CurrentUser() user: User) {
     return this.ordersService.findAll(user);
   }
 
@@ -80,10 +77,7 @@ export class OrdersController {
   @ApiNotFoundResponse({
     description: 'Not found, or belongs to a different account',
   })
-  findOne(
-    @Param('id', ParseObjectIdPipe) id: string,
-    @CurrentUser() user: UserDocument,
-  ) {
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.ordersService.findOne(id, user);
   }
 
@@ -94,7 +88,7 @@ export class OrdersController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   update(
-    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateOrderDto: UpdateOrderDto,
   ) {
     return this.ordersService.update(id, updateOrderDto);
@@ -106,7 +100,7 @@ export class OrdersController {
   @ApiNoContentResponse({ description: 'Order deleted' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  remove(@Param('id', ParseObjectIdPipe) id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.ordersService.remove(id);
   }
 }

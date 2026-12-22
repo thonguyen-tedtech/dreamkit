@@ -1,30 +1,22 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { Column, Entity, Index } from 'typeorm';
 import { ContactStatus } from '../../common/enums/contact-status.enum';
+import { BaseEntity } from '../../database/base.entity';
 
-export type ContactDocument = HydratedDocument<Contact>;
-
-@Schema({ timestamps: true, suppressReservedKeysWarning: true })
-export class Contact {
-  @Prop({ required: true })
+@Entity('contacts')
+export class Contact extends BaseEntity {
+  @Column()
   name: string;
 
-  @Prop({ required: true })
+  @Column()
   email: string;
 
-  @Prop()
-  phone?: string;
+  @Column({ type: 'varchar', nullable: true })
+  phone?: string | null;
 
-  @Prop({ required: true })
+  @Column({ type: 'text' })
   message: string;
 
-  @Prop({
-    required: true,
-    enum: ContactStatus,
-    default: ContactStatus.Unread,
-    index: true,
-  })
+  @Index()
+  @Column({ type: 'varchar', default: ContactStatus.Unread })
   status: ContactStatus;
 }
-
-export const ContactSchema = SchemaFactory.createForClass(Contact);

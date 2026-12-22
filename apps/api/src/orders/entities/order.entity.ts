@@ -1,127 +1,150 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
 import { OrderItemFulfillmentStatus } from '../../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../../common/enums/order-status.enum';
 import { OrderType } from '../../common/enums/order-type.enum';
 import { PaymentMethod } from '../../common/enums/payment-method.enum';
 import { ProductDesignMode } from '../../common/enums/product-design-mode.enum';
+import { BaseEntity } from '../../database/base.entity';
+import { numberTransformer } from '../../database/transformers';
+import { Product } from '../../products/entities/product.entity';
+import { User } from '../../users/entities/user.entity';
 
-@Schema({ _id: false })
-export class CustomizationDetail {
-  @Prop({ required: true })
+export interface CustomizationDetail {
   size: string;
-
-  @Prop()
   name?: string;
-
-  @Prop()
   jerseyNumber?: string;
-
-  @Prop({ required: true })
   quantity: number;
 }
 
-export const CustomizationDetailSchema =
-  SchemaFactory.createForClass(CustomizationDetail);
+@Entity('orders')
+export class Order extends BaseEntity {
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  userId?: string | null;
 
-@Schema({ _id: true })
-export class OrderItem {
-  @Prop({ type: Types.ObjectId, ref: 'Product', required: false })
-  product?: Types.ObjectId;
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'userId' })
+  user?: User | null;
 
-  @Prop()
-  productName?: string;
-
-  @Prop({ required: true })
-  unitPrice: number;
-
-  @Prop({ default: false })
-  isPreOrder: boolean;
-
-  @Prop({
-    enum: OrderItemFulfillmentStatus,
-    default: OrderItemFulfillmentStatus.Fulfilled,
-  })
-  fulfillmentStatus: OrderItemFulfillmentStatus;
-
-  @Prop({ type: [CustomizationDetailSchema], default: [] })
-  customizationDetails: CustomizationDetail[];
-}
-
-export const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
-
-export type OrderDocument = HydratedDocument<Order>;
-
-@Schema({ timestamps: true })
-export class Order {
-  @Prop({ type: Types.ObjectId, ref: 'User', required: false })
-  user?: Types.ObjectId;
-
-  @Prop({ type: [OrderItemSchema], default: [] })
+  @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] })
   items: OrderItem[];
 
-  @Prop({ enum: OrderStatus, default: OrderStatus.PENDING })
+  @Column({ type: 'varchar', default: OrderStatus.PENDING })
   status: OrderStatus;
 
-  @Prop({ enum: OrderType, default: OrderType.Single })
+  @Column({ type: 'varchar', default: OrderType.Single })
   orderType: OrderType;
 
-  @Prop({ enum: ProductDesignMode, default: ProductDesignMode.Standard })
+  @Column({ type: 'varchar', default: ProductDesignMode.Standard })
   productDesignMode: ProductDesignMode;
 
-  @Prop({ type: [String], default: [] })
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
   customDesignImages: string[];
 
-  @Prop({ required: true, default: 0 })
+  @Column({
+    type: 'double precision',
+    default: 0,
+    transformer: numberTransformer,
+  })
   totalAmount: number;
 
-  @Prop({ default: 0 })
+  @Column({
+    type: 'double precision',
+    default: 0,
+    transformer: numberTransformer,
+  })
   discount: number;
 
-  @Prop()
-  discountCode?: string;
+  @Column({ type: 'varchar', nullable: true })
+  discountCode?: string | null;
 
-  @Prop()
-  discountPercent?: number;
+  @Column({
+    type: 'double precision',
+    nullable: true,
+    transformer: numberTransformer,
+  })
+  discountPercent?: number | null;
 
-  @Prop({ enum: PaymentMethod, required: true })
+  @Column({ type: 'varchar' })
   paymentMethod: PaymentMethod;
 
-  @Prop({ default: false })
+  @Column({ default: false })
   isPaid: boolean;
 
-  @Prop({ required: true, unique: true })
+  @Column({ unique: true })
   hash: string;
 
-  @Prop()
-  name?: string;
+  @Column({ type: 'varchar', nullable: true })
+  name?: string | null;
 
-  @Prop()
-  phone?: string;
+  @Column({ type: 'varchar', nullable: true })
+  phone?: string | null;
 
-  @Prop()
-  email?: string;
+  @Column({ type: 'varchar', nullable: true })
+  email?: string | null;
 
-  @Prop()
-  note?: string;
+  @Column({ type: 'text', nullable: true })
+  note?: string | null;
 
-  @Prop({ required: true })
+  @Column({ type: 'text' })
   address: string;
 
-  @Prop()
-  trackingNumber?: string;
+  @Column({ type: 'varchar', nullable: true })
+  trackingNumber?: string | null;
 
-  @Prop()
-  confirmedAt?: Date;
+  @Column({ type: 'timestamptz', nullable: true })
+  confirmedAt?: Date | null;
 
-  @Prop()
-  productionCompletedAt?: Date;
+  @Column({ type: 'timestamptz', nullable: true })
+  productionCompletedAt?: Date | null;
 
-  @Prop()
-  printingCompletedAt?: Date;
+  @Column({ type: 'timestamptz', nullable: true })
+  printingCompletedAt?: Date | null;
 
-  @Prop()
-  shippingCompletedAt?: Date;
+  @Column({ type: 'timestamptz', nullable: true })
+  shippingCompletedAt?: Date | null;
 }
 
-export const OrderSchema = SchemaFactory.createForClass(Order);
+@Entity('order_items')
+export class OrderItem extends BaseEntity {
+  @Index()
+  @Column({ type: 'uuid' })
+  orderId: string;
+
+  @ManyToOne(() => Order, (order) => order.items, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'orderId' })
+  order?: Order;
+
+  /** Line order within the order (Mongo kept array order; SQL needs a column). */
+  @Column({ type: 'integer', default: 0 })
+  position: number;
+
+  @Column({ type: 'uuid', nullable: true })
+  productId?: string | null;
+
+  @ManyToOne(() => Product, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'productId' })
+  product?: Product | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  productName?: string | null;
+
+  @Column({ type: 'double precision', transformer: numberTransformer })
+  unitPrice: number;
+
+  @Column({ default: false })
+  isPreOrder: boolean;
+
+  @Column({ type: 'varchar', default: OrderItemFulfillmentStatus.Fulfilled })
+  fulfillmentStatus: OrderItemFulfillmentStatus;
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  customizationDetails: CustomizationDetail[];
+}

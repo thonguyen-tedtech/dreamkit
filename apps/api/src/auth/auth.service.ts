@@ -10,7 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { UserRole } from '../common/enums/user-role.enum';
 import { MailService } from '../mail/mail.service';
-import { UserDocument } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 
@@ -79,10 +79,7 @@ export class AuthService {
       throw new UnauthorizedException('Verification token has expired');
     }
 
-    user.isEmailVerified = true;
-    user.emailVerificationToken = undefined;
-    user.emailVerificationExpires = undefined;
-    await user.save();
+    await this.usersService.markEmailVerified(user.id);
 
     await this.mailService.sendWelcomeEmail(user.email, user.name);
 
@@ -92,7 +89,7 @@ export class AuthService {
     };
   }
 
-  async validateUser(email: string, password: string): Promise<UserDocument> {
+  async validateUser(email: string, password: string): Promise<User> {
     const user = await this.usersService.findByEmailWithPassword(email);
 
     if (!user) {
@@ -107,7 +104,7 @@ export class AuthService {
     return user;
   }
 
-  login(user: UserDocument) {
+  login(user: User) {
     if (!user.isEmailVerified) {
       throw new ForbiddenException('Email not verified');
     }

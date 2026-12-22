@@ -3,8 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import {
+  DataSource,
+  EntityManager,
+  FindOptionsWhere,
+  Repository,
+} from 'typeorm';
 import { OrderItemFulfillmentStatus } from '../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../common/enums/order-status.enum';
 import { OrderType } from '../common/enums/order-type.enum';
@@ -12,10 +17,10 @@ import { ProductDesignMode } from '../common/enums/product-design-mode.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { ProductsService } from '../products/products.service';
-import { UserDocument } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
-import { Order, OrderDocument, OrderItem } from './entities/order.entity';
+import { Order, OrderItem } from './entities/order.entity';
 import { generateOrderHash } from './utils/generate-order-hash.util';
 
 type OrderTimestampField =
@@ -33,19 +38,34 @@ const STATUS_TIMESTAMP_FIELDS: Partial<
   [OrderStatus.SHIPPING]: 'shippingCompletedAt',
 };
 
+/** Relations every order response carries (`user`, `items[].product`). */
+const ORDER_RELATIONS = { user: true, items: { product: true } } as const;
+
+type OrderItemInput = Pick<
+  OrderItem,
+  | 'productId'
+  | 'productName'
+  | 'unitPrice'
+  | 'isPreOrder'
+  | 'fulfillmentStatus'
+  | 'customizationDetails'
+>;
+
 @Injectable()
 export class OrdersService {
   constructor(
-    @InjectModel(Order.name)
-    private readonly orderModel: Model<OrderDocument>,
+    @InjectRepository(Order)
+    private readonly orderRepository: Repository<Order>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
     private readonly productsService: ProductsService,
     private readonly discountCodesService: DiscountCodesService,
   ) {}
 
   async create(
     createOrderDto: CreateOrderDto,
-    currentUser?: UserDocument,
-  ): Promise<OrderDocument> {
+    currentUser?: User,
+  ): Promise<Order> {
     if (!currentUser && (!createOrderDto.name || !createOrderDto.phone)) {
       throw new BadRequestException(
         'name and phone are required for a guest order',
@@ -68,218 +88,259 @@ export class OrdersService {
       );
     }
 
-    const items: OrderItem[] = [];
-    let lineItemSum = createOrderDto.customPrice ?? 0;
+    const touchedProductIds: string[] = [];
 
-    for (const itemDto of createOrderDto.items) {
-      if (isCustom) {
-        if (itemDto.productId !== undefined) {
+    const orderId = await this.dataSource.transaction(async (manager) => {
+      const items: OrderItemInput[] = [];
+      let lineItemSum = createOrderDto.customPrice ?? 0;
+
+      for (const itemDto of createOrderDto.items) {
+        if (isCustom) {
+          if (itemDto.productId !== undefined) {
+            throw new BadRequestException(
+              'productId must not be provided when productDesignMode is Custom',
+            );
+          }
+
+          items.push({
+            productId: null,
+            unitPrice: 0,
+            isPreOrder: false,
+            fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
+            customizationDetails: itemDto.customizationDetails,
+          });
+          continue;
+        }
+
+        if (!itemDto.productId) {
           throw new BadRequestException(
-            'productId must not be provided when productDesignMode is Custom',
+            'productId is required when productDesignMode is Standard',
           );
         }
 
-        items.push({
-          unitPrice: 0,
-          isPreOrder: false,
-          fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
-          customizationDetails: itemDto.customizationDetails,
-        });
-        continue;
+        const product = await this.productsService.findOne(
+          itemDto.productId,
+          manager,
+        );
+        const unitPrice = product.price;
+        const totalQuantity = itemDto.customizationDetails.reduce(
+          (sum, detail) => sum + detail.quantity,
+          0,
+        );
+
+        if (product.isPreOrder) {
+          items.push({
+            productId: product.id,
+            productName: product.name,
+            unitPrice,
+            isPreOrder: true,
+            fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
+            customizationDetails: itemDto.customizationDetails,
+          });
+        } else {
+          const decremented = await this.productsService.decrementStock(
+            product.id,
+            totalQuantity,
+            manager,
+          );
+
+          if (!decremented) {
+            throw new BadRequestException(
+              `Insufficient stock for product "${product.name}"`,
+            );
+          }
+
+          touchedProductIds.push(product.id);
+          items.push({
+            productId: product.id,
+            productName: product.name,
+            unitPrice,
+            isPreOrder: false,
+            fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
+            customizationDetails: itemDto.customizationDetails,
+          });
+        }
+
+        lineItemSum += unitPrice * totalQuantity;
       }
 
-      if (!itemDto.productId) {
+      let afterPercent = lineItemSum;
+      let discountCode: string | undefined;
+      let discountPercent: number | undefined;
+
+      if (createOrderDto.discountCode) {
+        const resolved = await this.discountCodesService.resolveForCheckout(
+          createOrderDto.discountCode,
+          lineItemSum,
+        );
+        discountCode = resolved.code;
+        discountPercent = resolved.percent;
+        afterPercent = lineItemSum - lineItemSum * (resolved.percent / 100);
+      }
+
+      const discount = createOrderDto.discount ?? 0;
+
+      if (discount > afterPercent) {
         throw new BadRequestException(
-          'productId is required when productDesignMode is Standard',
+          'discount cannot exceed the line-item total',
         );
       }
 
-      const product = await this.productsService.findOne(itemDto.productId);
-      const unitPrice = product.price;
-      const totalQuantity = itemDto.customizationDetails.reduce(
-        (sum, detail) => sum + detail.quantity,
-        0,
-      );
+      const phone = createOrderDto.phone ?? currentUser?.phone;
 
-      if (product.isPreOrder) {
-        items.push({
-          product: product._id,
-          productName: product.name,
-          unitPrice,
-          isPreOrder: true,
-          fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
-          customizationDetails: itemDto.customizationDetails,
-        });
-      } else {
-        if (product.stock < totalQuantity) {
-          throw new BadRequestException(
-            `Insufficient stock for product "${product.name}"`,
-          );
-        }
-
-        await this.productsService.update(product.id, {
-          stock: product.stock - totalQuantity,
-        });
-
-        items.push({
-          product: product._id,
-          productName: product.name,
-          unitPrice,
-          isPreOrder: false,
-          fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
-          customizationDetails: itemDto.customizationDetails,
-        });
+      if (!phone) {
+        throw new BadRequestException(
+          'phone is required to generate an order hash',
+        );
       }
 
-      lineItemSum += unitPrice * totalQuantity;
-    }
+      const orderType = createOrderDto.orderType ?? OrderType.Single;
+      const status = isCustom ? OrderStatus.IN_PRODUCTION : OrderStatus.PENDING;
 
-    let afterPercent = lineItemSum;
-    let discountCode: string | undefined;
-    let discountPercent: number | undefined;
+      const orderRepository = manager.getRepository(Order);
+      const order = orderRepository.create({
+        userId: currentUser?.id ?? null,
+        items: items.map((item, position) =>
+          manager.getRepository(OrderItem).create({ ...item, position }),
+        ),
+        status,
+        orderType,
+        productDesignMode,
+        confirmedAt: currentUser?.role === UserRole.Admin ? new Date() : null,
+        customDesignImages: createOrderDto.customDesignImages ?? [],
+        totalAmount: afterPercent - discount,
+        discount,
+        discountCode,
+        discountPercent,
+        paymentMethod: createOrderDto.paymentMethod,
+        address: createOrderDto.address,
+        name: createOrderDto.name,
+        phone: createOrderDto.phone,
+        email: createOrderDto.email,
+        note: createOrderDto.note,
+        hash: generateOrderHash(phone),
+      });
 
-    if (createOrderDto.discountCode) {
-      const resolved = await this.discountCodesService.resolveForCheckout(
-        createOrderDto.discountCode,
-        lineItemSum,
-      );
-      discountCode = resolved.code;
-      discountPercent = resolved.percent;
-      afterPercent = lineItemSum - lineItemSum * (resolved.percent / 100);
-    }
-
-    const discount = createOrderDto.discount ?? 0;
-
-    if (discount > afterPercent) {
-      throw new BadRequestException(
-        'discount cannot exceed the line-item total',
-      );
-    }
-
-    const phone = createOrderDto.phone ?? currentUser?.phone;
-
-    if (!phone) {
-      throw new BadRequestException(
-        'phone is required to generate an order hash',
-      );
-    }
-
-    const orderType = createOrderDto.orderType ?? OrderType.Single;
-    const status =
-      productDesignMode === ProductDesignMode.Custom
-        ? OrderStatus.IN_PRODUCTION
-        : OrderStatus.PENDING;
-
-    const order = new this.orderModel({
-      user: currentUser?._id,
-      items,
-      status,
-      orderType,
-      productDesignMode,
-      confirmedAt:
-        currentUser?.role === UserRole.Admin ? new Date() : undefined,
-      customDesignImages: createOrderDto.customDesignImages ?? [],
-      totalAmount: afterPercent - discount,
-      discount,
-      discountCode,
-      discountPercent,
-      paymentMethod: createOrderDto.paymentMethod,
-      address: createOrderDto.address,
-      name: createOrderDto.name,
-      phone: createOrderDto.phone,
-      email: createOrderDto.email,
-      note: createOrderDto.note,
-      hash: generateOrderHash(phone),
+      const saved = await orderRepository.save(order);
+      return saved.id;
     });
 
-    const saved = await order.save();
-    return saved.populate(['user', 'items.product']);
+    if (touchedProductIds.length) {
+      await this.productsService.invalidateProductCaches(...touchedProductIds);
+    }
+
+    return this.loadOrder(
+      { id: orderId },
+      `Order with id "${orderId}" not found`,
+    );
   }
 
-  async findAll(currentUser: UserDocument): Promise<OrderDocument[]> {
-    const filter =
-      currentUser.role === UserRole.Admin ? {} : { user: currentUser._id };
+  async findAll(currentUser: User): Promise<Order[]> {
+    const where: FindOptionsWhere<Order> =
+      currentUser.role === UserRole.Admin ? {} : { userId: currentUser.id };
 
-    return this.orderModel
-      .find(filter)
-      .populate(['user', 'items.product'])
-      .sort({ createdAt: -1 })
-      .exec();
+    const orders = await this.orderRepository.find({
+      where,
+      relations: ORDER_RELATIONS,
+      order: { createdAt: 'DESC', items: { position: 'ASC' } },
+    });
+
+    return orders.map((order) => this.present(order));
   }
 
-  async findOne(id: string, currentUser: UserDocument): Promise<OrderDocument> {
-    const order = await this.orderModel
-      .findById(id)
-      .populate(['user', 'items.product'])
-      .exec();
+  async findOne(id: string, currentUser: User): Promise<Order> {
+    const order = await this.findWithRelations({ id });
 
     if (
       !order ||
-      (currentUser.role !== UserRole.Admin &&
-        order.user?.toString() !== currentUser._id.toString())
+      (currentUser.role !== UserRole.Admin && order.userId !== currentUser.id)
     ) {
       throw new NotFoundException(`Order with id "${id}" not found`);
     }
 
-    return order;
+    return this.present(order);
   }
 
-  async findByHash(hash: string): Promise<OrderDocument> {
-    const order = await this.orderModel
-      .findOne({ hash })
-      .populate(['user', 'items.product'])
-      .exec();
+  async findByHash(hash: string): Promise<Order> {
+    return this.loadOrder({ hash }, `Order with hash "${hash}" not found`);
+  }
 
-    if (!order) {
-      throw new NotFoundException(`Order with hash "${hash}" not found`);
+  async update(id: string, updateOrderDto: UpdateOrderDto): Promise<Order> {
+    const existing = await this.orderRepository.findOneBy({ id });
+
+    if (!existing) {
+      throw new NotFoundException(`Order with id "${id}" not found`);
     }
 
-    return order;
-  }
-
-  async update(
-    id: string,
-    updateOrderDto: UpdateOrderDto,
-  ): Promise<OrderDocument> {
-    if (updateOrderDto.status === OrderStatus.DELIVERED) {
-      const existing = await this.orderModel.findById(id).exec();
-
-      if (!existing) {
-        throw new NotFoundException(`Order with id "${id}" not found`);
-      }
-
-      if (!updateOrderDto.trackingNumber && !existing.trackingNumber) {
-        throw new BadRequestException(
-          'trackingNumber is required to mark an order as delivered',
-        );
-      }
+    if (
+      updateOrderDto.status === OrderStatus.DELIVERED &&
+      !updateOrderDto.trackingNumber &&
+      !existing.trackingNumber
+    ) {
+      throw new BadRequestException(
+        'trackingNumber is required to mark an order as delivered',
+      );
     }
 
     const timestampField = updateOrderDto.status
       ? STATUS_TIMESTAMP_FIELDS[updateOrderDto.status]
       : undefined;
 
-    const update = timestampField
-      ? { ...updateOrderDto, [timestampField]: new Date() }
-      : updateOrderDto;
+    await this.orderRepository.update(
+      { id },
+      timestampField
+        ? { ...updateOrderDto, [timestampField]: new Date() }
+        : { ...updateOrderDto },
+    );
 
-    const order = await this.orderModel
-      .findByIdAndUpdate(id, update, { new: true })
-      .populate(['user', 'items.product'])
-      .exec();
-
-    if (!order) {
-      throw new NotFoundException(`Order with id "${id}" not found`);
-    }
-
-    return order;
+    return this.loadOrder({ id }, `Order with id "${id}" not found`);
   }
 
   async remove(id: string): Promise<void> {
-    const result = await this.orderModel.findByIdAndDelete(id).exec();
+    const result = await this.orderRepository.delete({ id });
 
-    if (!result) {
+    if (!result.affected) {
       throw new NotFoundException(`Order with id "${id}" not found`);
     }
+  }
+
+  private findWithRelations(
+    where: FindOptionsWhere<Order>,
+    manager?: EntityManager,
+  ): Promise<Order | null> {
+    const repository = manager
+      ? manager.getRepository(Order)
+      : this.orderRepository;
+    return repository.findOne({
+      where,
+      relations: ORDER_RELATIONS,
+      order: { items: { position: 'ASC' } },
+    });
+  }
+
+  private async loadOrder(
+    where: FindOptionsWhere<Order>,
+    notFoundMessage: string,
+  ): Promise<Order> {
+    const order = await this.findWithRelations(where);
+
+    if (!order) {
+      throw new NotFoundException(notFoundMessage);
+    }
+
+    return this.present(order);
+  }
+
+  /** Strips private user fields so an order never leaks them in a response. */
+  private present(order: Order): Order {
+    if (order.user) {
+      const { emailVerificationExpires, ...user } = order.user;
+      void emailVerificationExpires;
+      order.user = user;
+    } else {
+      order.user = null;
+    }
+
+    return order;
   }
 }

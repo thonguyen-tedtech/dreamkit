@@ -1,29 +1,26 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { Column, Entity } from 'typeorm';
 import { DiscountCodeStatus } from '../../common/enums/discount-code-status.enum';
+import { BaseEntity } from '../../database/base.entity';
+import { numberTransformer } from '../../database/transformers';
 
-export type DiscountCodeDocument = HydratedDocument<DiscountCode>;
-
-@Schema({ timestamps: true })
-export class DiscountCode {
-  @Prop({ required: true, unique: true })
+@Entity('discount_codes')
+export class DiscountCode extends BaseEntity {
+  @Column({ unique: true })
   code: string;
 
-  @Prop({ required: true })
+  @Column({ type: 'double precision', transformer: numberTransformer })
   percent: number;
 
-  @Prop({ required: true })
+  @Column({ type: 'text' })
   description: string;
 
-  @Prop({ required: true, default: 0 })
+  @Column({
+    type: 'double precision',
+    default: 0,
+    transformer: numberTransformer,
+  })
   minOrderTotal: number;
 
-  @Prop({
-    required: true,
-    enum: DiscountCodeStatus,
-    default: DiscountCodeStatus.Active,
-  })
+  @Column({ type: 'varchar', default: DiscountCodeStatus.Active })
   status: DiscountCodeStatus;
 }
-
-export const DiscountCodeSchema = SchemaFactory.createForClass(DiscountCode);

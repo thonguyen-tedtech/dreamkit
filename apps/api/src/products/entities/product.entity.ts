@@ -1,49 +1,46 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { Column, Entity } from 'typeorm';
 import { ProductType } from '../../common/enums/product-type.enum';
+import { BaseEntity } from '../../database/base.entity';
+import { numberTransformer } from '../../database/transformers';
 
-export type ProductDocument = HydratedDocument<Product>;
-
-@Schema({ timestamps: true, suppressReservedKeysWarning: true })
-export class Product {
-  @Prop({ required: true })
+@Entity('products')
+export class Product extends BaseEntity {
+  @Column()
   name: string;
 
-  @Prop({ required: true })
+  @Column({ type: 'double precision', transformer: numberTransformer })
   price: number;
 
-  @Prop({ required: true })
+  @Column()
   category: string;
 
-  @Prop({ type: [String], required: true, default: [] })
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
   colors: string[];
 
-  @Prop({ required: true })
+  @Column()
   primaryColor: string;
 
-  @Prop({ required: true })
+  @Column()
   image: string;
 
-  @Prop({ required: true, enum: ProductType })
+  @Column({ type: 'varchar' })
   type: ProductType;
 
-  @Prop({ default: false })
+  @Column({ default: false })
   isNew: boolean;
 
-  @Prop({ required: true, default: 0 })
+  @Column({ type: 'integer', default: 0 })
   stock: number;
 
-  @Prop()
-  collectionName?: string;
+  @Column({ type: 'varchar', nullable: true })
+  collectionName?: string | null;
 
-  @Prop({ default: 0 })
+  @Column({ type: 'integer', default: 0 })
   collectionPosition: number;
 
-  @Prop()
-  videoUrl?: string;
+  @Column({ type: 'varchar', nullable: true })
+  videoUrl?: string | null;
 
-  @Prop({ default: false })
+  @Column({ default: false })
   isPreOrder: boolean;
 }
-
-export const ProductSchema = SchemaFactory.createForClass(Product);

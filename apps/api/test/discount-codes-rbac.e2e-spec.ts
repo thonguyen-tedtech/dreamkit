@@ -1,14 +1,14 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { getConnectionToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
-import { Connection } from 'mongoose';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
+import { DataSource } from 'typeorm';
 import { UserRole } from '../src/common/enums/user-role.enum';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
+import { User } from '../src/users/entities/user.entity';
 
 const BCRYPT_SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
 
@@ -16,13 +16,13 @@ async function createAuthToken(
   app: INestApplication<App>,
   role: UserRole,
 ): Promise<string> {
-  const connection = app.get<Connection>(getConnectionToken());
+  const connection = app.get(DataSource);
   const jwtService = app.get(JwtService);
   const email = `e2e-discount-${role}-${Date.now()}-${Math.random()
     .toString(36)
     .slice(2)}@test.local`;
 
-  const insertResult = await connection.collection('users').insertOne({
+  const insertResult = await connection.getRepository(User).save({
     email,
     name: `E2E Discount ${role}`,
     password: await bcrypt.hash('secret123', BCRYPT_SALT_ROUNDS),
@@ -33,7 +33,7 @@ async function createAuthToken(
   });
 
   return jwtService.sign({
-    sub: insertResult.insertedId.toString(),
+    sub: insertResult.id,
     email,
     role,
   });
@@ -51,7 +51,7 @@ const discountCodePayload = (code: string) => ({
 });
 
 interface DiscountCodeBody {
-  _id: string;
+  id: string;
   code: string;
   percent: number;
   status: string;
@@ -139,7 +139,7 @@ describe('Discount Codes RBAC (e2e)', () => {
         .send(discountCodePayload(code))
         .expect(201);
 
-      const id = (created.body as DiscountCodeBody)._id;
+      const id = (created.body as DiscountCodeBody).id;
 
       const list = await request(app.getHttpServer())
         .get('/api/discount-codes')
@@ -147,7 +147,7 @@ describe('Discount Codes RBAC (e2e)', () => {
         .expect(200);
 
       const listBody = list.body as PaginatedDiscountCodesBody;
-      expect(listBody.data.some((d) => d._id === id)).toBe(true);
+      expect(listBody.data.some((d) => d.id === id)).toBe(true);
       expect(listBody.meta).toHaveProperty('page');
 
       await request(app.getHttpServer())
@@ -176,7 +176,7 @@ describe('Discount Codes RBAC (e2e)', () => {
         .send(discountCodePayload(code))
         .expect(201);
 
-      const id = (created.body as DiscountCodeBody)._id;
+      const id = (created.body as DiscountCodeBody).id;
 
       const updated = await request(app.getHttpServer())
         .patch(`/api/discount-codes/${id}`)
@@ -206,7 +206,7 @@ describe('Discount Codes RBAC (e2e)', () => {
         .send(discountCodePayload(codeB))
         .expect(201);
 
-      const idB = (createdB.body as DiscountCodeBody)._id;
+      const idB = (createdB.body as DiscountCodeBody).id;
 
       await request(app.getHttpServer())
         .patch(`/api/discount-codes/${idB}`)
@@ -226,7 +226,7 @@ describe('Discount Codes RBAC (e2e)', () => {
         .send(discountCodePayload(code))
         .expect(201);
 
-      const id = (created.body as DiscountCodeBody)._id;
+      const id = (created.body as DiscountCodeBody).id;
 
       await request(app.getHttpServer())
         .patch(`/api/discount-codes/${id}`)
@@ -252,7 +252,7 @@ describe('Discount Codes RBAC (e2e)', () => {
         .send(discountCodePayload(code))
         .expect(201);
 
-      const id = (created.body as DiscountCodeBody)._id;
+      const id = (created.body as DiscountCodeBody).id;
 
       await request(app.getHttpServer())
         .delete(`/api/discount-codes/${id}`)
@@ -276,7 +276,7 @@ describe('Discount Codes RBAC (e2e)', () => {
         .send(discountCodePayload(code))
         .expect(201);
 
-      const id = (created.body as DiscountCodeBody)._id;
+      const id = (created.body as DiscountCodeBody).id;
 
       await request(app.getHttpServer())
         .delete(`/api/discount-codes/${id}`)

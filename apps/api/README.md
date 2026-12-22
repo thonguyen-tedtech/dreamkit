@@ -29,33 +29,51 @@
 ## Project setup
 
 ```bash
-$ npm install
+$ pnpm install   # from the monorepo root
+$ cp .env.example .env
+```
+
+## Database (PostgreSQL)
+
+The API uses PostgreSQL through TypeORM. Point `DATABASE_URL` at a database
+(the root `docker compose` stack provides one), then:
+
+```bash
+# apply migrations (also done automatically on boot unless DB_MIGRATIONS_RUN=false)
+$ pnpm migration:run
+
+# seed an admin user and the sample catalog
+$ pnpm seed:admin
+$ pnpm seed:products
+
+# after changing an entity, generate a migration
+$ pnpm migration:generate src/database/migrations/<Name>
 ```
 
 ## Compile and run the project
 
 ```bash
 # development
-$ npm run start
+$ pnpm start
 
 # watch mode
-$ npm run start:dev
+$ pnpm start:dev
 
 # production mode
-$ npm run start:prod
+$ pnpm start:prod
 ```
 
 ## Run tests
 
 ```bash
 # unit tests
-$ npm run test
+$ pnpm test
 
 # e2e tests
-$ npm run test:e2e
+$ pnpm test:e2e
 
 # test coverage
-$ npm run test:cov
+$ pnpm test:cov
 ```
 
 ## Deployment

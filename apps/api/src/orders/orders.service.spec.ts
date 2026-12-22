@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { EntityManager } from 'typeorm';
 import { OrderItemFulfillmentStatus } from '../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../common/enums/order-status.enum';
 import { OrderType } from '../common/enums/order-type.enum';
@@ -9,16 +10,17 @@ import { ProductDesignMode } from '../common/enums/product-design-mode.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { ProductsService } from '../products/products.service';
-import { UserDocument } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { Order } from './entities/order.entity';
 import { OrdersService } from './orders.service';
+
+const ORDER_RELATIONS = { user: true, items: { product: true } };
 
 describe('OrdersService', () => {
   let service: OrdersService;
 
   const product = {
-    _id: 'product-1',
     id: 'product-1',
     name: 'Test Jersey',
     price: 100_000,
@@ -26,23 +28,22 @@ describe('OrdersService', () => {
   };
 
   const memberUser = {
-    _id: 'user-1',
+    id: 'user-1',
     role: UserRole.User,
     phone: '+1-555-0199',
-  } as unknown as UserDocument;
+  } as unknown as User;
 
   const adminUser = {
-    _id: 'admin-1',
+    id: 'admin-1',
     role: UserRole.Admin,
-  } as unknown as UserDocument;
+  } as unknown as User;
 
   const otherMemberUser = {
-    _id: 'user-2',
+    id: 'user-2',
     role: UserRole.User,
-  } as unknown as UserDocument;
+  } as unknown as User;
 
   const preOrderProduct = {
-    _id: 'preorder-product-1',
     id: 'preorder-product-1',
     name: 'Pre-order Jersey',
     price: 100_000,
@@ -64,25 +65,41 @@ describe('OrdersService', () => {
   };
 
   let savedOrder: Record<string, unknown>;
-  let saveMock: jest.Mock;
 
-  const mockOrderModel = Object.assign(
-    jest.fn().mockImplementation((doc: Record<string, unknown>) => ({
-      ...doc,
-      save: saveMock,
-    })),
-    {
-      find: jest.fn(),
-      findOne: jest.fn(),
-      findById: jest.fn(),
-      findByIdAndUpdate: jest.fn(),
-      findByIdAndDelete: jest.fn(),
-    },
-  );
+  /** `manager.getRepository(Order).create` — captures the order being built. */
+  const mockCreateOrder = jest.fn((doc: Record<string, unknown>) => ({
+    ...doc,
+  }));
+  const mockTxOrderRepository = {
+    create: mockCreateOrder,
+    save: jest.fn(),
+  };
+  const mockTxOrderItemRepository = {
+    create: jest.fn((item: Record<string, unknown>) => ({ ...item })),
+  };
+  const mockManager = {
+    getRepository: jest.fn((entity: unknown) =>
+      entity === Order ? mockTxOrderRepository : mockTxOrderItemRepository,
+    ),
+  } as unknown as EntityManager;
+  const mockDataSource = {
+    transaction: jest.fn((work: (manager: EntityManager) => Promise<unknown>) =>
+      work(mockManager),
+    ),
+  };
+
+  const mockOrderRepository = {
+    find: jest.fn(),
+    findOne: jest.fn(),
+    findOneBy: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  };
 
   const mockProductsService = {
     findOne: jest.fn(),
-    update: jest.fn(),
+    decrementStock: jest.fn(),
+    invalidateProductCaches: jest.fn(),
   };
 
   const mockDiscountCodesService = {
@@ -92,34 +109,23 @@ describe('OrdersService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
 
-    savedOrder = { _id: 'order-1', hash: 'generated-uuid' };
-    saveMock = jest.fn().mockImplementation(function (this: {
-      populate: jest.Mock;
-    }) {
-      return Promise.resolve({
-        ...savedOrder,
-        populate: jest.fn().mockResolvedValue(savedOrder),
-      });
-    });
+    savedOrder = { id: 'order-1', hash: 'generated-hash', user: null };
+    mockTxOrderRepository.save.mockResolvedValue({ id: 'order-1' });
+    mockOrderRepository.findOne.mockImplementation(() =>
+      Promise.resolve({ ...savedOrder }),
+    );
 
     mockProductsService.findOne.mockResolvedValue(product);
-    mockProductsService.update.mockResolvedValue(product);
+    mockProductsService.decrementStock.mockResolvedValue(true);
+    mockProductsService.invalidateProductCaches.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OrdersService,
-        {
-          provide: getModelToken(Order.name),
-          useValue: mockOrderModel,
-        },
-        {
-          provide: ProductsService,
-          useValue: mockProductsService,
-        },
-        {
-          provide: DiscountCodesService,
-          useValue: mockDiscountCodesService,
-        },
+        { provide: getRepositoryToken(Order), useValue: mockOrderRepository },
+        { provide: getDataSourceToken(), useValue: mockDataSource },
+        { provide: ProductsService, useValue: mockProductsService },
+        { provide: DiscountCodesService, useValue: mockDiscountCodesService },
       ],
     }).compile();
 
@@ -142,8 +148,8 @@ describe('OrdersService', () => {
     it('creates a guest order with no currentUser when name and phone are present', async () => {
       await service.create(guestDto);
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
-        expect.objectContaining({ user: undefined }),
+      expect(mockCreateOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: null }),
       );
     });
 
@@ -157,16 +163,16 @@ describe('OrdersService', () => {
         memberUser,
       );
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
-        expect.objectContaining({ user: memberUser._id }),
+      expect(mockCreateOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: memberUser.id }),
       );
     });
 
     it('sets confirmedAt when the order is created by an admin', async () => {
       let constructedDoc: Record<string, unknown> | undefined;
-      mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
+      mockCreateOrder.mockImplementationOnce((doc: Record<string, unknown>) => {
         constructedDoc = doc;
-        return { ...doc, save: saveMock };
+        return { ...doc };
       });
 
       await service.create(guestDto, adminUser);
@@ -177,13 +183,13 @@ describe('OrdersService', () => {
     it('leaves confirmedAt unset for a guest or member order', async () => {
       await service.create(guestDto, memberUser);
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
-        expect.objectContaining({ confirmedAt: undefined }),
+      expect(mockCreateOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ confirmedAt: null }),
       );
     });
 
     it('throws BadRequestException when stock is insufficient', async () => {
-      mockProductsService.findOne.mockResolvedValue({ ...product, stock: 1 });
+      mockProductsService.decrementStock.mockResolvedValue(false);
 
       await expect(service.create(guestDto)).rejects.toThrow(
         BadRequestException,
@@ -193,7 +199,7 @@ describe('OrdersService', () => {
     it('computes totalAmount as the line-item sum minus discount', async () => {
       await service.create({ ...guestDto, discount: 50_000 });
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 150_000, discount: 50_000 }),
       );
     });
@@ -201,7 +207,7 @@ describe('OrdersService', () => {
     it('defaults discount to 0 when not supplied', async () => {
       await service.create(guestDto);
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 200_000, discount: 0 }),
       );
     });
@@ -220,9 +226,9 @@ describe('OrdersService', () => {
 
     it('generates a server-side hash in the DK-<phone5>-<ts5> format (never caller-supplied)', async () => {
       let constructedDoc: Record<string, unknown> | undefined;
-      mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
+      mockCreateOrder.mockImplementationOnce((doc: Record<string, unknown>) => {
         constructedDoc = doc;
-        return { ...doc, save: saveMock };
+        return { ...doc };
       });
 
       await service.create(guestDto);
@@ -247,7 +253,7 @@ describe('OrdersService', () => {
         'summer10',
         200_000,
       );
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({
           totalAmount: 180_000,
           discountCode: 'SUMMER10',
@@ -269,7 +275,7 @@ describe('OrdersService', () => {
       });
 
       // lineItemSum 200_000 -> afterPercent 180_000 -> totalAmount 160_000
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 160_000 }),
       );
     });
@@ -295,16 +301,16 @@ describe('OrdersService', () => {
     it('persists the submitted address on the created order', async () => {
       await service.create(guestDto);
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ address: '1 Test St' }),
       );
     });
 
     it('persists customizationDetails (name, jerseyNumber, size, quantity) on an order item', async () => {
       let constructedDoc: Record<string, unknown> | undefined;
-      mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
+      mockCreateOrder.mockImplementationOnce((doc: Record<string, unknown>) => {
         constructedDoc = doc;
-        return { ...doc, save: saveMock };
+        return { ...doc };
       });
 
       await service.create({
@@ -332,9 +338,9 @@ describe('OrdersService', () => {
 
     it('snapshots the product name onto the item as productName', async () => {
       let constructedDoc: Record<string, unknown> | undefined;
-      mockOrderModel.mockImplementationOnce((doc: Record<string, unknown>) => {
+      mockCreateOrder.mockImplementationOnce((doc: Record<string, unknown>) => {
         constructedDoc = doc;
-        return { ...doc, save: saveMock };
+        return { ...doc };
       });
 
       await service.create(guestDto);
@@ -358,10 +364,12 @@ describe('OrdersService', () => {
         ],
       });
 
-      expect(mockProductsService.update).toHaveBeenCalledWith('product-1', {
-        stock: product.stock - 5,
-      });
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockProductsService.decrementStock).toHaveBeenCalledWith(
+        'product-1',
+        5,
+        mockManager,
+      );
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 500_000 }),
       );
     });
@@ -379,10 +387,10 @@ describe('OrdersService', () => {
           stock,
         });
         let constructedDoc: Record<string, unknown> | undefined;
-        mockOrderModel.mockImplementationOnce(
+        mockCreateOrder.mockImplementationOnce(
           (doc: Record<string, unknown>) => {
             constructedDoc = doc;
-            return { ...doc, save: saveMock };
+            return { ...doc };
           },
         );
 
@@ -398,7 +406,7 @@ describe('OrdersService', () => {
           }),
         ).resolves.toBeDefined();
 
-        expect(mockProductsService.update).not.toHaveBeenCalled();
+        expect(mockProductsService.decrementStock).not.toHaveBeenCalled();
         expect(constructedDoc?.items).toEqual([
           expect.objectContaining({
             customizationDetails: [{ size: 'M', quantity: 3 }],
@@ -412,7 +420,7 @@ describe('OrdersService', () => {
     it('defaults orderType to Single and productDesignMode to Standard, with status Pending', async () => {
       await service.create(guestDto);
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({
           orderType: OrderType.Single,
           productDesignMode: ProductDesignMode.Standard,
@@ -424,7 +432,7 @@ describe('OrdersService', () => {
     it('accepts orderType Team independently of productDesignMode', async () => {
       await service.create({ ...guestDto, orderType: OrderType.Team });
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({
           orderType: OrderType.Team,
           productDesignMode: ProductDesignMode.Standard,
@@ -442,7 +450,7 @@ describe('OrdersService', () => {
         customPrice: 1_500_000,
       });
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({
           productDesignMode: ProductDesignMode.Custom,
           status: OrderStatus.IN_PRODUCTION,
@@ -461,11 +469,13 @@ describe('OrdersService', () => {
       });
 
       expect(mockProductsService.findOne).not.toHaveBeenCalled();
-      expect(mockProductsService.update).not.toHaveBeenCalled();
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockProductsService.decrementStock).not.toHaveBeenCalled();
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({
           items: [
             {
+              productId: null,
+              position: 0,
               unitPrice: 0,
               isPreOrder: false,
               fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
@@ -485,7 +495,7 @@ describe('OrdersService', () => {
           customPrice: 1_500_000,
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(mockOrderModel).not.toHaveBeenCalled();
+      expect(mockCreateOrder).not.toHaveBeenCalled();
     });
 
     it('uses customPrice as the order total for a Custom order', async () => {
@@ -498,7 +508,7 @@ describe('OrdersService', () => {
         discount: 100_000,
       });
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 1_400_000, discount: 100_000 }),
       );
     });
@@ -512,14 +522,14 @@ describe('OrdersService', () => {
           customDesignImages: ['https://cdn.example.com/design.webp'],
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(mockOrderModel).not.toHaveBeenCalled();
+      expect(mockCreateOrder).not.toHaveBeenCalled();
     });
 
     it('rejects a Standard order that supplies customPrice', async () => {
       await expect(
         service.create({ ...guestDto, customPrice: 1_000 }),
       ).rejects.toThrow(BadRequestException);
-      expect(mockOrderModel).not.toHaveBeenCalled();
+      expect(mockCreateOrder).not.toHaveBeenCalled();
     });
 
     it('rejects a Standard order item without a productId', async () => {
@@ -529,13 +539,13 @@ describe('OrdersService', () => {
           items: [{ customizationDetails: [{ size: 'M', quantity: 1 }] }],
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(mockOrderModel).not.toHaveBeenCalled();
+      expect(mockCreateOrder).not.toHaveBeenCalled();
     });
 
     it('defaults customDesignImages to an empty array when not supplied', async () => {
       await service.create(guestDto);
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ customDesignImages: [] }),
       );
     });
@@ -556,61 +566,126 @@ describe('OrdersService', () => {
         ],
       });
 
-      expect(mockOrderModel).toHaveBeenCalledWith(
+      expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 300_000 }),
       );
+    });
+
+    it('creates the order inside a transaction and links items in order', async () => {
+      await service.create({
+        ...guestDto,
+        items: [
+          {
+            productId: 'product-1',
+            customizationDetails: [{ size: 'M', quantity: 1 }],
+          },
+          {
+            productId: 'product-1',
+            customizationDetails: [{ size: 'L', quantity: 1 }],
+          },
+        ],
+      });
+
+      expect(mockDataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(mockProductsService.findOne).toHaveBeenCalledWith(
+        'product-1',
+        mockManager,
+      );
+      expect(mockCreateOrder.mock.calls[0][0].items).toEqual([
+        expect.objectContaining({ position: 0, productId: 'product-1' }),
+        expect.objectContaining({ position: 1, productId: 'product-1' }),
+      ]);
+      expect(mockTxOrderRepository.save).toHaveBeenCalled();
+    });
+
+    it('invalidates product caches after stock was decremented', async () => {
+      await service.create(guestDto);
+
+      expect(mockProductsService.invalidateProductCaches).toHaveBeenCalledWith(
+        'product-1',
+      );
+    });
+
+    it('does not invalidate product caches when the order fails', async () => {
+      mockProductsService.decrementStock.mockResolvedValue(false);
+
+      await expect(service.create(guestDto)).rejects.toThrow(
+        'Insufficient stock for product "Test Jersey"',
+      );
+      expect(mockTxOrderRepository.save).not.toHaveBeenCalled();
+      expect(
+        mockProductsService.invalidateProductCaches,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('reloads the saved order with user and product relations', async () => {
+      await service.create(guestDto);
+
+      expect(mockOrderRepository.findOne).toHaveBeenCalledWith({
+        where: { id: 'order-1' },
+        relations: ORDER_RELATIONS,
+        order: { items: { position: 'ASC' } },
+      });
     });
   });
 
   describe('findAll', () => {
     it('returns all orders for an admin', async () => {
-      const chain = {
-        populate: jest.fn().mockReturnThis(),
-        sort: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue([savedOrder]),
-      };
-      mockOrderModel.find.mockReturnValue(chain);
+      mockOrderRepository.find.mockResolvedValue([{ ...savedOrder }]);
 
       await service.findAll(adminUser);
 
-      expect(mockOrderModel.find).toHaveBeenCalledWith({});
+      expect(mockOrderRepository.find).toHaveBeenCalledWith({
+        where: {},
+        relations: ORDER_RELATIONS,
+        order: { createdAt: 'DESC', items: { position: 'ASC' } },
+      });
     });
 
     it('filters to own orders for a member', async () => {
-      const chain = {
-        populate: jest.fn().mockReturnThis(),
-        sort: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue([savedOrder]),
-      };
-      mockOrderModel.find.mockReturnValue(chain);
+      mockOrderRepository.find.mockResolvedValue([{ ...savedOrder }]);
 
       await service.findAll(memberUser);
 
-      expect(mockOrderModel.find).toHaveBeenCalledWith({
-        user: memberUser._id,
-      });
+      expect(mockOrderRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: memberUser.id } }),
+      );
+    });
+
+    it('strips private fields from the populated user', async () => {
+      mockOrderRepository.find.mockResolvedValue([
+        {
+          id: 'order-1',
+          user: {
+            id: 'user-1',
+            email: 'a@b.c',
+            emailVerificationExpires: new Date(),
+          },
+        },
+      ]);
+
+      const [order] = await service.findAll(adminUser);
+
+      expect(order.user).toEqual({ id: 'user-1', email: 'a@b.c' });
     });
   });
 
   describe('findOne', () => {
     it('returns the order for its owner', async () => {
-      const order = { _id: 'order-1', user: memberUser._id };
-      mockOrderModel.findById.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(order),
-      });
+      const order = { id: 'order-1', userId: memberUser.id, user: null };
+      mockOrderRepository.findOne.mockResolvedValue(order);
 
       const result = await service.findOne('order-1', memberUser);
 
+      expect(mockOrderRepository.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'order-1' } }),
+      );
       expect(result).toEqual(order);
     });
 
     it('returns any order for an admin', async () => {
-      const order = { _id: 'order-1', user: memberUser._id };
-      mockOrderModel.findById.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(order),
-      });
+      const order = { id: 'order-1', userId: memberUser.id, user: null };
+      mockOrderRepository.findOne.mockResolvedValue(order);
 
       const result = await service.findOne('order-1', adminUser);
 
@@ -618,10 +693,9 @@ describe('OrdersService', () => {
     });
 
     it('throws NotFoundException when a non-owner member requests the order', async () => {
-      const order = { _id: 'order-1', user: memberUser._id };
-      mockOrderModel.findById.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(order),
+      mockOrderRepository.findOne.mockResolvedValue({
+        id: 'order-1',
+        userId: memberUser.id,
       });
 
       await expect(service.findOne('order-1', otherMemberUser)).rejects.toThrow(
@@ -630,10 +704,7 @@ describe('OrdersService', () => {
     });
 
     it('throws NotFoundException when the id does not exist', async () => {
-      mockOrderModel.findById.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(null),
-      });
+      mockOrderRepository.findOne.mockResolvedValue(null);
 
       await expect(service.findOne('missing', adminUser)).rejects.toThrow(
         NotFoundException,
@@ -643,25 +714,19 @@ describe('OrdersService', () => {
 
   describe('findByHash', () => {
     it('returns the order matching the hash', async () => {
-      const order = { _id: 'order-1', hash: 'abc-123' };
-      mockOrderModel.findOne.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(order),
-      });
+      const order = { id: 'order-1', hash: 'abc-123', user: null };
+      mockOrderRepository.findOne.mockResolvedValue(order);
 
       const result = await service.findByHash('abc-123');
 
-      expect(mockOrderModel.findOne).toHaveBeenCalledWith({
-        hash: 'abc-123',
-      });
+      expect(mockOrderRepository.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { hash: 'abc-123' } }),
+      );
       expect(result).toEqual(order);
     });
 
     it('throws NotFoundException when no order matches the hash', async () => {
-      mockOrderModel.findOne.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(null),
-      });
+      mockOrderRepository.findOne.mockResolvedValue(null);
 
       await expect(service.findByHash('unknown')).rejects.toThrow(
         NotFoundException,
@@ -670,23 +735,26 @@ describe('OrdersService', () => {
   });
 
   describe('update', () => {
-    it('throws NotFoundException when order id does not exist', async () => {
-      mockOrderModel.findByIdAndUpdate.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(null),
+    beforeEach(() => {
+      mockOrderRepository.findOneBy.mockResolvedValue({
+        id: 'order-1',
+        trackingNumber: null,
       });
+      mockOrderRepository.update.mockResolvedValue({ affected: 1 });
+    });
+
+    it('throws NotFoundException when order id does not exist', async () => {
+      mockOrderRepository.findOneBy.mockResolvedValue(null);
 
       await expect(
         service.update('order-1', { status: undefined }),
       ).rejects.toThrow(NotFoundException);
+      expect(mockOrderRepository.update).not.toHaveBeenCalled();
     });
 
     it('updates order status when id exists', async () => {
-      const order = { _id: 'order-1', status: 'confirmed' };
-      mockOrderModel.findByIdAndUpdate.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(order),
-      });
+      const order = { id: 'order-1', status: 'confirmed', user: null };
+      mockOrderRepository.findOne.mockResolvedValue(order);
 
       const result = await service.update('order-1', {
         status: OrderStatus.CONFIRMED,
@@ -696,15 +764,10 @@ describe('OrdersService', () => {
     });
 
     it('sets confirmedAt when status is updated to Confirmed', async () => {
-      mockOrderModel.findByIdAndUpdate.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue({ _id: 'order-1' }),
-      });
-
       await service.update('order-1', { status: OrderStatus.CONFIRMED });
 
-      const [, update] = mockOrderModel.findByIdAndUpdate.mock.calls[0] as [
-        string,
+      const [, update] = mockOrderRepository.update.mock.calls[0] as [
+        unknown,
         { status: OrderStatus; confirmedAt: unknown },
       ];
       expect(update.status).toEqual(OrderStatus.CONFIRMED);
@@ -712,17 +775,11 @@ describe('OrdersService', () => {
     });
 
     it('does not set confirmedAt for a non-Confirmed status update', async () => {
-      mockOrderModel.findByIdAndUpdate.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue({ _id: 'order-1' }),
-      });
-
       await service.update('order-1', { isPaid: true });
 
-      expect(mockOrderModel.findByIdAndUpdate).toHaveBeenCalledWith(
-        'order-1',
+      expect(mockOrderRepository.update).toHaveBeenCalledWith(
+        { id: 'order-1' },
         { isPaid: true },
-        { new: true },
       );
     });
 
@@ -733,15 +790,10 @@ describe('OrdersService', () => {
     ])(
       'when status is updated to %s, sets %s',
       async (status, timestampField) => {
-        mockOrderModel.findByIdAndUpdate.mockReturnValue({
-          populate: jest.fn().mockReturnThis(),
-          exec: jest.fn().mockResolvedValue({ _id: 'order-1' }),
-        });
-
         await service.update('order-1', { status });
 
-        const [, update] = mockOrderModel.findByIdAndUpdate.mock.calls[0] as [
-          string,
+        const [, update] = mockOrderRepository.update.mock.calls[0] as [
+          unknown,
           Record<string, unknown>,
         ];
         expect(update.status).toEqual(status);
@@ -750,34 +802,21 @@ describe('OrdersService', () => {
     );
 
     it('throws BadRequestException when marking Delivered without a tracking number', async () => {
-      mockOrderModel.findById.mockReturnValue({
-        exec: jest
-          .fn()
-          .mockResolvedValue({ _id: 'order-1', trackingNumber: undefined }),
-      });
-
       await expect(
         service.update('order-1', { status: OrderStatus.DELIVERED }),
       ).rejects.toThrow(BadRequestException);
 
-      expect(mockOrderModel.findByIdAndUpdate).not.toHaveBeenCalled();
+      expect(mockOrderRepository.update).not.toHaveBeenCalled();
     });
 
     it('allows marking Delivered when trackingNumber is supplied in the update', async () => {
-      mockOrderModel.findById.mockReturnValue({
-        exec: jest
-          .fn()
-          .mockResolvedValue({ _id: 'order-1', trackingNumber: undefined }),
-      });
       const order = {
-        _id: 'order-1',
+        id: 'order-1',
         status: 'delivered',
         trackingNumber: 'VN123',
+        user: null,
       };
-      mockOrderModel.findByIdAndUpdate.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(order),
-      });
+      mockOrderRepository.findOne.mockResolvedValue(order);
 
       const result = await service.update('order-1', {
         status: OrderStatus.DELIVERED,
@@ -788,20 +827,17 @@ describe('OrdersService', () => {
     });
 
     it('allows marking Delivered when trackingNumber already exists on the order', async () => {
-      mockOrderModel.findById.mockReturnValue({
-        exec: jest
-          .fn()
-          .mockResolvedValue({ _id: 'order-1', trackingNumber: 'VN123' }),
+      mockOrderRepository.findOneBy.mockResolvedValue({
+        id: 'order-1',
+        trackingNumber: 'VN123',
       });
       const order = {
-        _id: 'order-1',
+        id: 'order-1',
         status: 'delivered',
         trackingNumber: 'VN123',
+        user: null,
       };
-      mockOrderModel.findByIdAndUpdate.mockReturnValue({
-        populate: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(order),
-      });
+      mockOrderRepository.findOne.mockResolvedValue(order);
 
       const result = await service.update('order-1', {
         status: OrderStatus.DELIVERED,
@@ -813,9 +849,7 @@ describe('OrdersService', () => {
 
   describe('remove', () => {
     it('throws NotFoundException when order id does not exist', async () => {
-      mockOrderModel.findByIdAndDelete.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(null),
-      });
+      mockOrderRepository.delete.mockResolvedValue({ affected: 0 });
 
       await expect(service.remove('order-1')).rejects.toThrow(
         NotFoundException,
@@ -823,11 +857,12 @@ describe('OrdersService', () => {
     });
 
     it('removes the order when id exists', async () => {
-      mockOrderModel.findByIdAndDelete.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(savedOrder),
-      });
+      mockOrderRepository.delete.mockResolvedValue({ affected: 1 });
 
       await expect(service.remove('order-1')).resolves.toBeUndefined();
+      expect(mockOrderRepository.delete).toHaveBeenCalledWith({
+        id: 'order-1',
+      });
     });
   });
 });

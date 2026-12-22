@@ -1,37 +1,33 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { Column, Entity } from 'typeorm';
 import { UserRole } from '../../common/enums/user-role.enum';
+import { BaseEntity } from '../../database/base.entity';
 
-export type UserDocument = HydratedDocument<User>;
-
-@Schema({ timestamps: true })
-export class User {
-  @Prop({ required: true, unique: true, index: true })
+@Entity('users')
+export class User extends BaseEntity {
+  @Column({ unique: true })
   email: string;
 
-  @Prop({ required: true })
+  @Column()
   name: string;
 
-  @Prop({ required: true, select: false })
+  @Column({ select: false })
   password: string;
 
-  @Prop({ required: true, enum: UserRole, default: UserRole.User })
+  @Column({ type: 'varchar', default: UserRole.User })
   role: UserRole;
 
-  @Prop({ required: true })
+  @Column()
   address: string;
 
-  @Prop({ required: true })
+  @Column()
   phone: string;
 
-  @Prop({ default: false })
+  @Column({ default: false })
   isEmailVerified: boolean;
 
-  @Prop({ select: false })
-  emailVerificationToken?: string;
+  @Column({ type: 'varchar', nullable: true, select: false })
+  emailVerificationToken?: string | null;
 
-  @Prop()
-  emailVerificationExpires?: Date;
+  @Column({ type: 'timestamptz', nullable: true })
+  emailVerificationExpires?: Date | null;
 }
-
-export const UserSchema = SchemaFactory.createForClass(User);
