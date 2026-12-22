@@ -1,0 +1,95 @@
+# Full Dreamkit stack: PostgreSQL + Redis + API + storefront (web) + admin.
+#   cp .env.example .env   # then adjust secrets
+#   docker compose up -d --build
+name: dreamkit
+
+x-next-build-args: &next-build-args
+  API_PROXY_URL: http://api:8000
+  NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+  NEXT_PUBLIC_UPLOADS_URL: ${NEXT_PUBLIC_UPLOADS_URL:-}
+  NEXT_PUBLIC_WEB_URL: ${NEXT_PUBLIC_WEB_URL:-http://localhost:3000}
+  NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://localhost:3001}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dreamkit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dreamkit}
+      POSTGRES_DB: ${POSTGRES_DB:-dreamkit}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: apps/api/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 8000
+      DATABASE_URL: postgres://${POSTGRES_USER:-dreamkit}:${POSTGRES_PASSWORD:-dreamkit}@postgres:5432/${POSTGRES_DB:-dreamkit}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      UPLOADS_DIR: /app/public/uploads
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - api-uploads:/app/public/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args: *next-build-args
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args: *next-build-args
+    restart: unless-stopped
+    ports:
+      - "${ADMIN_PORT:-3001}:3001"
+    depends_on:
+      - api
+
+volumes:
+  postgres-data:
+  redis-data:
+  api-uploads:

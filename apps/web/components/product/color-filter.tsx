@@ -1,8 +1,8 @@
 "use client";
 
-import { COLOR_META } from "@/lib/products";
-import type { ColorKey } from "@/lib/types";
-import { cn } from "@/lib/cn";
+import { COLOR_META } from "@dreamkit/shared/lib/products";
+import type { ColorKey } from "@dreamkit/shared/lib/types";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface ColorFilterProps {
   colors: readonly ColorKey[];

@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { countColors } from "@/lib/catalog";
-import { COLOR_META } from "@/lib/products";
-import type { ColorKey, Product } from "@/lib/types";
+import { COLOR_META } from "@dreamkit/shared/lib/products";
+import type { ColorKey, Product } from "@dreamkit/shared/lib/types";
 import { FilterGroup } from "./filter-group";
 
 interface ShopFiltersProps {

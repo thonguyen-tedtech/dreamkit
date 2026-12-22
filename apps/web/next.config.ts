@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 /**
@@ -12,6 +13,10 @@ const apiProxyOrigin = process.env.API_PROXY_URL ?? "http://localhost:8000";
 
 const nextConfig: NextConfig = {
   ...(isGithubPages ? { output: "export" as const } : { output: "standalone" }),
+  // Trace files from the monorepo root so the standalone bundle includes the
+  // shared workspace package.
+  outputFileTracingRoot: path.join(__dirname, "../.."),
+  transpilePackages: ["@dreamkit/shared"],
   trailingSlash: true,
   basePath: isGithubPages ? `/${repository}` : undefined,
   assetPrefix: isGithubPages ? `/${repository}/` : undefined,

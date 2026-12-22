@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Container } from "@/components/ui/container";
+import { Container } from "@dreamkit/shared/components/ui/container";
 
 interface FooterColumn {
   readonly title: string;

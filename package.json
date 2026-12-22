@@ -1,0 +1,22 @@
+{
+  "name": "dreamkit",
+  "version": "1.0.0",
+  "private": true,
+  "repository": "https://github.com/thonguyen-a11y/dreamkit.git",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @dreamkit/api start:dev",
+    "dev:web": "pnpm --filter @dreamkit/web dev",
+    "dev:admin": "pnpm --filter @dreamkit/admin dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PRODUCTS } from "@/lib/products";
+import { PRODUCTS } from "@dreamkit/shared/lib/products";
 import { useCatalog } from "./use-catalog";
 
 describe("useCatalog", () => {

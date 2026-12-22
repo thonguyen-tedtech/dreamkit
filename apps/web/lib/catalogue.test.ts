@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCatalogueCollectionsFromProducts, getCatalogueFilterColors } from "./catalogue";
-import type { Product } from "./types";
+import type { Product } from "@dreamkit/shared/lib/types";
 
 function makeProduct(overrides: Partial<Product> & Pick<Product, "id">): Product {
   return {

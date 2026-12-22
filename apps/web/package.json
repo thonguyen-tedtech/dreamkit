@@ -1,9 +1,6 @@
 {
-  "name": "dreamkit",
+  "name": "@dreamkit/web",
   "version": "1.0.0",
-  "main": "index.js",
-  "repository": "https://github.com/thonguyen-a11y/dreamkit.git",
-  "author": "Cyrus <thonguyen140294@gmail.com>",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
@@ -28,7 +25,8 @@
     "react-hook-form": "^7.81.0",
     "tailwindcss": "^4.3.1",
     "typescript": "^6.0.3",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "@dreamkit/shared": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -36,5 +34,6 @@
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^25.0.1",
     "vitest": "^2.1.8"
-  }
+  },
+  "private": true
 }

@@ -7,7 +7,7 @@ import {
   sortProducts,
   type CatalogFilters,
 } from "./catalog";
-import type { ColorKey, Product } from "./types";
+import type { ColorKey, Product } from "@dreamkit/shared/lib/types";
 
 function makeProduct(overrides: Partial<Product> & Pick<Product, "id">): Product {
   return {

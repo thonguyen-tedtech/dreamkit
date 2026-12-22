@@ -4,10 +4,11 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Container } from "@/components/ui/container";
-import { useAuthModal } from "@/components/auth/auth-modal-context";
+import { Container } from "@dreamkit/shared/components/ui/container";
+import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
 import { useCart } from "@/components/cart/cart-context";
-import { cn } from "@/lib/cn";
+import { ADMIN_HOME_PATH } from "@dreamkit/shared/lib/auth";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface NavLink {
   readonly label: string;
@@ -181,7 +182,7 @@ export function SiteHeader() {
               {isAdmin ? (
                 <li>
                   <Link
-                    href="/admin"
+                    href={ADMIN_HOME_PATH}
                     onClick={() => setIsMenuOpen(false)}
                     className="block py-2 text-sm font-medium uppercase tracking-label text-foreground/80 hover:text-foreground"
                   >

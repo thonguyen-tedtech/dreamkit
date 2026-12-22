@@ -1,7 +1,7 @@
 import Image from "next/image";
-import { Container } from "@/components/ui/container";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { TESTIMONIALS } from "@/lib/products";
+import { Container } from "@dreamkit/shared/components/ui/container";
+import { SectionHeading } from "@dreamkit/shared/components/ui/section-heading";
+import { TESTIMONIALS } from "@dreamkit/shared/lib/products";
 
 export function Testimonials() {
   return (

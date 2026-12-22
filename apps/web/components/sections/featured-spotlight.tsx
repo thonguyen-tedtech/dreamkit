@@ -1,7 +1,7 @@
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
-import { Container } from "@/components/ui/container";
-import { FEATURED_STORY } from "@/lib/products";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { Container } from "@dreamkit/shared/components/ui/container";
+import { FEATURED_STORY } from "@dreamkit/shared/lib/products";
 
 export function FeaturedSpotlight() {
   const story = FEATURED_STORY;

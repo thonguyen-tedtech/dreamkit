@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
-import { AuthModalProvider } from "@/components/auth/auth-modal-provider";
+import { AuthModalProvider } from "@dreamkit/shared/components/auth/auth-modal-provider";
 import { CartProvider } from "@/components/cart/cart-provider";
-import { StoreProvider } from "@/components/store/store-provider";
-import { ToastProvider } from "@/components/ui/toast-provider";
+import { StoreProvider } from "@dreamkit/shared/components/store/store-provider";
+import { ToastProvider } from "@dreamkit/shared/components/ui/toast-provider";
 import { FloatContact } from "@/components/contact/float-contact";
 import "./globals.css";
 

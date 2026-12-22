@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ColorFilter } from "@/components/product/color-filter";
-import { Container } from "@/components/ui/container";
-import { Spinner } from "@/components/ui/spinner";
-import { useStore } from "@/components/store/store-context";
+import { Container } from "@dreamkit/shared/components/ui/container";
+import { Spinner } from "@dreamkit/shared/components/ui/spinner";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { useCatalogueFilter } from "@/hooks/use-catalogue-filter";
 import { SUPPORT_HOTLINE } from "@/lib/faqs";
 import {
   buildCatalogueCollectionsFromProducts,
   getCatalogueFilterColors,
 } from "@/lib/catalogue";
-import type { CatalogueItem } from "@/lib/types";
+import type { CatalogueItem } from "@dreamkit/shared/lib/types";
 import { CatalogueLightbox } from "./catalogue-lightbox";
 import { CategoryTabs } from "./category-tabs";
 import { CollectionSection } from "./collection-section";

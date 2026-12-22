@@ -1,4 +1,4 @@
-import { Container } from "@/components/ui/container";
+import { Container } from "@dreamkit/shared/components/ui/container";
 
 interface TeamPerk {
   readonly title: string;

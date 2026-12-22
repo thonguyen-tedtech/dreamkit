@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname } from "next/navigation";
 import { CONTACT_FACEBOOK_URL, CONTACT_PHONE, CONTACT_ZALO_URL } from "@/lib/contact-info";
-import { cn } from "@/lib/cn";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface ContactItem {
   readonly label: string;
@@ -13,12 +12,6 @@ interface ContactItem {
 
 export function FloatContact() {
   const [isOpen, setIsOpen] = useState(false);
-  const pathname = usePathname();
-
-  if (pathname?.startsWith("/admin")) {
-    return null;
-  }
-
   const items: ContactItem[] = [
     { label: "Facebook", href: CONTACT_FACEBOOK_URL, icon: <FacebookIcon /> },
     ...(CONTACT_PHONE

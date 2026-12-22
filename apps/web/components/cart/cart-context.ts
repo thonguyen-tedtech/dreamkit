@@ -2,8 +2,8 @@
 
 import { createContext, useContext } from "react";
 import type { CartDetailLine } from "@/lib/cart";
-import type { ProductSize } from "@/lib/product-sizes";
-import type { ColorKey } from "@/lib/types";
+import type { ProductSize } from "@dreamkit/shared/lib/product-sizes";
+import type { ColorKey } from "@dreamkit/shared/lib/types";
 
 export interface CartContextValue {
   readonly items: readonly CartDetailLine[];

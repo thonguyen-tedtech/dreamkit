@@ -3,8 +3,8 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useStore } from "@/components/store/store-context";
-import type { CatalogueCollection, CatalogueItem } from "@/lib/types";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
+import type { CatalogueCollection, CatalogueItem } from "@dreamkit/shared/lib/types";
 import { CatalogueImage } from "./catalogue-image";
 
 const PreOrderForm = dynamic(() => import("@/components/product/pre-order-form"), {

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { useAuthModal } from "@/components/auth/auth-modal-context";
-import { useStore } from "@/components/store/store-context";
-import { Button } from "@/components/ui/button";
-import { formatPrice } from "@/lib/products";
-import { ORDER_STATUS_LABELS } from "@/lib/orders";
+import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { formatPrice } from "@dreamkit/shared/lib/products";
+import { ADMIN_HOME_PATH } from "@dreamkit/shared/lib/auth";
+import { ORDER_STATUS_LABELS } from "@dreamkit/shared/lib/orders";
 
 export function UserProfile() {
   const { user, isAdmin, logout } = useAuthModal();
@@ -39,7 +40,7 @@ export function UserProfile() {
           <div className="flex flex-wrap gap-3">
             {isAdmin ? (
               <Link
-                href="/admin"
+                href={ADMIN_HOME_PATH}
                 className="inline-flex h-11 items-center justify-center rounded-card bg-accent px-6 text-xs font-medium uppercase tracking-label text-accent-foreground transition-colors hover:bg-foreground/85"
               >
                 Quản trị

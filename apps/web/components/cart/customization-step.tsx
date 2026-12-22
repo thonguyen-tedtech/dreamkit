@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@dreamkit/shared/components/ui/button";
 import type { CartDetailLine } from "@/lib/cart";
 
 export interface LineCustomization {

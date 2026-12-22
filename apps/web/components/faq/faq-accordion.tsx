@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { FaqItem } from "@/lib/types";
-import { cn } from "@/lib/cn";
+import type { FaqItem } from "@dreamkit/shared/lib/types";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface FaqAccordionProps {
   items: readonly FaqItem[];

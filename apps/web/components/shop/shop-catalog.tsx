@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { ProductCard } from "@/components/product/product-card";
-import { useStore } from "@/components/store/store-context";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { useCatalog } from "@/hooks/use-catalog";
-import { cn } from "@/lib/cn";
+import { cn } from "@dreamkit/shared/lib/cn";
 import { Pagination } from "./pagination";
 import { ShopFilters } from "./shop-filters";
 import { ShopToolbar } from "./shop-toolbar";

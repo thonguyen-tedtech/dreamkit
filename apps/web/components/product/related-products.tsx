@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { ProductCard } from "@/components/product/product-card";
-import type { Product } from "@/lib/types";
-import { cn } from "@/lib/cn";
+import type { Product } from "@dreamkit/shared/lib/types";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface RelatedProductsProps {
   products: readonly Product[];

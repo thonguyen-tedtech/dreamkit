@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { CONTACT_PHONE, CONTACT_ZALO_URL } from "@/lib/contact-info";
-import { COLOR_META, TYPE_LABELS } from "@/lib/products";
-import { PRODUCT_SIZES } from "@/lib/product-sizes";
-import type { Product } from "@/lib/types";
-import { cn } from "@/lib/cn";
+import { COLOR_META, TYPE_LABELS } from "@dreamkit/shared/lib/products";
+import { PRODUCT_SIZES } from "@dreamkit/shared/lib/product-sizes";
+import type { Product } from "@dreamkit/shared/lib/types";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface ProductTabsProps {
   product: Product;

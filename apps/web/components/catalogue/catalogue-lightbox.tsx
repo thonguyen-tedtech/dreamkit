@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import type { CatalogueItem } from "@/lib/types";
+import type { CatalogueItem } from "@dreamkit/shared/lib/types";
 
 interface CatalogueLightboxProps {
   readonly items: readonly CatalogueItem[];

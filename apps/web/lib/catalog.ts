@@ -1,4 +1,4 @@
-import type { ColorKey, Product } from "./types";
+import type { ColorKey, Product } from "@dreamkit/shared/lib/types";
 
 /** Sort options offered in the shop toolbar (mirrors the WooCommerce store). */
 export type SortKey =

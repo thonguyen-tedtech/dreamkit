@@ -1,5 +1,5 @@
-import { Container } from "@/components/ui/container";
-import { SectionHeading } from "@/components/ui/section-heading";
+import { Container } from "@dreamkit/shared/components/ui/container";
+import { SectionHeading } from "@dreamkit/shared/components/ui/section-heading";
 import { ContactForm } from "./contact-form";
 
 interface ProcessStep {

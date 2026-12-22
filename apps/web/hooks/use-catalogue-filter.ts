@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { CATALOGUE_TYPE_TABS } from "@/lib/catalogue";
 import { filterCatalogueCollections } from "@/lib/catalogue-filter";
-import type { CatalogueCollection, ColorKey, ProductType } from "@/lib/types";
+import type { CatalogueCollection, ColorKey, ProductType } from "@dreamkit/shared/lib/types";
 
 export interface UseCatalogueFilterResult {
   readonly activeColors: ReadonlySet<ColorKey>;

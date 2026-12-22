@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useStore } from "@/components/store/store-context";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
 
 export function HeroProducts() {
   const { products, isHydrated } = useStore();

@@ -8,7 +8,7 @@ import {
   summarizeCart,
   type CartLine,
 } from "./cart";
-import type { Product } from "./types";
+import type { Product } from "@dreamkit/shared/lib/types";
 
 function product(id: string, price: number): Product {
   return {

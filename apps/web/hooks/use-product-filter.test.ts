@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Product } from "@/lib/types";
+import type { Product } from "@dreamkit/shared/lib/types";
 import { useProductFilter } from "./use-product-filter";
 
 const PRODUCTS: readonly Product[] = [

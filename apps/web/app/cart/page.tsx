@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { Container } from "@/components/ui/container";
+import { Container } from "@dreamkit/shared/components/ui/container";
 import { CartView } from "@/components/cart/cart-view";
 
 export const metadata: Metadata = {

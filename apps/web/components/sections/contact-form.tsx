@@ -5,10 +5,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { contactFormSchema, type ContactFormType } from "@/components/schemas/contact-form.schema";
 
 import { useId, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { useToast } from "@/components/ui/toast-context";
-import { submitContactApi } from "@/lib/contacts-api";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { Spinner } from "@dreamkit/shared/components/ui/spinner";
+import { useToast } from "@dreamkit/shared/components/ui/toast-context";
+import { submitContactApi } from "@dreamkit/shared/lib/contacts-api";
 
 const QUANTITY_OPTIONS = [
   { value: "lt_10m", label: "Dưới 10 bộ" },

@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useAuthModal } from "@/components/auth/auth-modal-context";
-import { Button } from "@/components/ui/button";
-import { Container } from "@/components/ui/container";
+import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { Container } from "@dreamkit/shared/components/ui/container";
 
 interface UserGuardProps {
   readonly children: React.ReactNode;

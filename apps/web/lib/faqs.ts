@@ -1,4 +1,4 @@
-import type { FaqItem } from "./types";
+import type { FaqItem } from "@dreamkit/shared/lib/types";
 
 /** Support hotline shown on the FAQ + contact surfaces. */
 export const SUPPORT_HOTLINE = "0934907570";

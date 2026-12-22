@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import type { ColorKey, Product } from "@/lib/types";
+import type { ColorKey, Product } from "@dreamkit/shared/lib/types";
 
 export interface UseProductFilterResult {
   /** Currently active colour filters (empty set = show everything). */

@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@dreamkit/shared/styles/theme.css";
+
+/* Scan the shared package too: Tailwind skips node_modules by default. */
+@source "../../../packages/shared";

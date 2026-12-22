@@ -2,8 +2,8 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import {
   buildOrderTimeline,
   ORDER_STATUS_LABELS,
@@ -12,10 +12,10 @@ import {
   PRODUCT_DESIGN_MODE_LABELS,
   type OrderTimelineStep,
   type TimelineStepState,
-} from "@/lib/orders";
-import { trackOrderByHashApi } from "@/lib/orders-api";
-import { formatPrice } from "@/lib/products";
-import type { Order } from "@/lib/types";
+} from "@dreamkit/shared/lib/orders";
+import { trackOrderByHashApi } from "@dreamkit/shared/lib/orders-api";
+import { formatPrice } from "@dreamkit/shared/lib/products";
+import type { Order } from "@dreamkit/shared/lib/types";
 
 /** Guest-facing order lookup: enter a tracking hash, see the order's current state. */
 export function OrderTracker() {

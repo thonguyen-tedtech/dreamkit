@@ -15,9 +15,9 @@ import {
   summarizeCart,
   type CartLine,
 } from "@/lib/cart";
-import type { ProductSize } from "@/lib/product-sizes";
-import type { ColorKey } from "@/lib/types";
-import { useStore } from "@/components/store/store-context";
+import type { ProductSize } from "@dreamkit/shared/lib/product-sizes";
+import type { ColorKey } from "@dreamkit/shared/lib/types";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { CartContext, type CartContextValue } from "./cart-context";
 
 const STORAGE_KEY = "dreamkit-cart";

@@ -9,7 +9,7 @@ import {
   sortProducts,
   type SortKey,
 } from "@/lib/catalog";
-import type { ColorKey, Product } from "@/lib/types";
+import type { ColorKey, Product } from "@dreamkit/shared/lib/types";
 
 export interface UseCatalogResult {
   readonly pageItems: readonly Product[];

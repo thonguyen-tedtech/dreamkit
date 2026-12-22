@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { CatalogueItem } from "@/lib/types";
+import type { CatalogueItem } from "@dreamkit/shared/lib/types";
 
 interface CatalogueImageProps {
   readonly item: CatalogueItem;

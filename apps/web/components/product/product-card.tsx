@@ -3,8 +3,8 @@
 import { memo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatPrice } from "@/lib/products";
-import type { ColorKey, Product, ProductImage } from "@/lib/types";
+import { formatPrice } from "@dreamkit/shared/lib/products";
+import type { ColorKey, Product, ProductImage } from "@dreamkit/shared/lib/types";
 import { ColorSwatches } from "./color-swatches";
 
 interface ProductCardProps {

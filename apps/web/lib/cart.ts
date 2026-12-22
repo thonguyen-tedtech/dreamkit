@@ -1,5 +1,5 @@
-import { isProductSize, type ProductSize } from "./product-sizes";
-import type { ColorKey, Product } from "./types";
+import { isProductSize, type ProductSize } from "@dreamkit/shared/lib/product-sizes";
+import type { ColorKey, Product } from "@dreamkit/shared/lib/types";
 
 /** A single line in the cart: a product + colour/size variant + quantity. */
 export interface CartLine {

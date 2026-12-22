@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { FaqItem } from "@/lib/types";
+import type { FaqItem } from "@dreamkit/shared/lib/types";
 import { FaqAccordion } from "./faq-accordion";
 
 const ITEMS: readonly FaqItem[] = [

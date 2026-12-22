@@ -1,4 +1,4 @@
-import type { CatalogueCollection, ColorKey } from "./types";
+import type { CatalogueCollection, ColorKey } from "@dreamkit/shared/lib/types";
 
 /**
  * Filters catalogue collections by active colour facets.

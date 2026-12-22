@@ -1,5 +1,5 @@
-import { slugifyProductId } from "./product-admin";
-import type { CatalogueCollection, CatalogueItem, ColorKey, Product, ProductType } from "./types";
+import { slugifyProductId } from "@dreamkit/shared/lib/product-admin";
+import type { CatalogueCollection, CatalogueItem, ColorKey, Product, ProductType } from "@dreamkit/shared/lib/types";
 
 const CATALOGUE_IMAGES = "/images/catalogue";
 

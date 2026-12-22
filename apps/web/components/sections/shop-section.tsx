@@ -2,11 +2,11 @@
 
 import { ColorFilter } from "@/components/product/color-filter";
 import { ProductCard } from "@/components/product/product-card";
-import { Container } from "@/components/ui/container";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { useStore } from "@/components/store/store-context";
+import { Container } from "@dreamkit/shared/components/ui/container";
+import { SectionHeading } from "@dreamkit/shared/components/ui/section-heading";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { useProductFilter } from "@/hooks/use-product-filter";
-import { FILTER_COLORS } from "@/lib/products";
+import { FILTER_COLORS } from "@dreamkit/shared/lib/products";
 
 export function ShopSection() {
   const { products, isHydrated } = useStore();

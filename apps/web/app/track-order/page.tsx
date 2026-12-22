@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { Container } from "@/components/ui/container";
+import { Container } from "@dreamkit/shared/components/ui/container";
 import { OrderTracker } from "@/components/orders/order-tracker";
 
 export const metadata: Metadata = {

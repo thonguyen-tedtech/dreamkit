@@ -3,15 +3,15 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { useAuthModal } from "@/components/auth/auth-modal-context";
-import { useStore } from "@/components/store/store-context";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { Spinner } from "@dreamkit/shared/components/ui/spinner";
+import { useAuthModal } from "@dreamkit/shared/components/auth/auth-modal-context";
+import { useStore } from "@dreamkit/shared/components/store/store-context";
 import {
   checkoutFormSchema,
   type CheckoutFormType,
 } from "@/components/schemas/checkout.schema";
-import type { PaymentMethod } from "@/lib/types";
+import type { PaymentMethod } from "@dreamkit/shared/lib/types";
 import { useCart } from "./cart-context";
 import { cartLineKey, type LineCustomization } from "./customization-step";
 

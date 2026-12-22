@@ -1,9 +1,9 @@
 "use client";
 
 import { CATALOGUE_TYPE_TABS } from "@/lib/catalogue";
-import { TYPE_LABELS } from "@/lib/products";
-import type { ProductType } from "@/lib/types";
-import { cn } from "@/lib/cn";
+import { TYPE_LABELS } from "@dreamkit/shared/lib/products";
+import type { ProductType } from "@dreamkit/shared/lib/types";
+import { cn } from "@dreamkit/shared/lib/cn";
 
 interface CategoryTabsProps {
   activeType: ProductType;

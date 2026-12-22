@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Container } from "@/components/ui/container";
-import { HERO_IMAGE } from "@/lib/products";
+import { Button } from "@dreamkit/shared/components/ui/button";
+import { Container } from "@dreamkit/shared/components/ui/container";
+import { HERO_IMAGE } from "@dreamkit/shared/lib/products";
 import { HeroProducts } from "./hero-products";
 
 export function Hero() {
