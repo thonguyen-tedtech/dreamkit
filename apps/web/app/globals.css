@@ -36,14 +36,6 @@
 }
 
 @layer base {
-  /* Faint architectural grid on the paper background, as in the brand deck. */
-  body {
-    background-image:
-      linear-gradient(to right, rgb(19 38 29 / 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(19 38 29 / 0.035) 1px, transparent 1px);
-    background-size: 120px 120px;
-  }
-
   h1,
   h2,
   h3 {
