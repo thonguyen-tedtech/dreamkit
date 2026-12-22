@@ -32,7 +32,7 @@ export function ShopSection() {
         </div>
 
         {!isHydrated ? (
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
             {Array.from({ length: 4 }, (_, index) => (
               <li
                 key={index}
@@ -41,7 +41,7 @@ export function ShopSection() {
             ))}
           </ul>
         ) : filteredProducts.length > 0 ? (
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
             {filteredProducts.map((product, index) => (
               <li key={product.id}>
                 <ProductCard product={product} priority={index < 4} />

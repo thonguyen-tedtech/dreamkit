@@ -38,7 +38,8 @@ export function SiteHeader() {
   return (
     <header id="home" className="sticky top-0 z-50">
       <p className="border-b border-border/70 bg-background/90 py-2 text-center text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-foreground backdrop-blur">
-        Thiết kế &amp; sản xuất tại Việt Nam · Ưu đãi cho đội từ 5 bộ
+        <span className="hidden sm:inline">Thiết kế &amp; sản xuất tại Việt Nam · </span>
+        Ưu đãi cho đội từ 5 bộ
       </p>
 
       <Container className="pt-3">

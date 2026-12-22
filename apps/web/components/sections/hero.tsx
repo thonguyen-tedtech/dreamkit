@@ -23,20 +23,21 @@ export function Hero() {
             aria-hidden="true"
           />
 
-          <div className="flex min-h-[72vh] flex-col justify-center gap-10 px-6 py-16 sm:px-10 lg:px-16 lg:py-20">
+          <div className="flex min-h-[72vh] flex-col justify-center gap-10 px-5 py-12 sm:px-10 sm:py-16 lg:px-16 lg:py-20">
             <div className="flex max-w-2xl flex-col gap-7">
               <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-gold backdrop-blur">
                 <CompassIcon size={14} />
-                Bộ sưu tập 2024 · Thiết kế áo đấu
+                Bộ sưu tập 2024
+                <span className="hidden sm:inline">· Thiết kế áo đấu</span>
               </span>
-              <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+              <h1 className="font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
                 Áo đấu riêng, kể câu chuyện đội bóng của bạn.
               </h1>
               <p className="max-w-md text-base leading-relaxed text-accent-foreground/75 sm:text-lg">
                 Dreamkit thiết kế và sản xuất từng bộ kit theo bản sắc riêng của đội —
                 từ ý tưởng, phối màu đến sản phẩm hoàn thiện, tất cả tại Việt Nam.
               </p>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <Link href="/#custom" className="btn-gold h-13 px-7 text-sm">
                   Thiết kế ngay
                   <ArrowRightIcon />

@@ -57,7 +57,11 @@ export function Journey() {
                 <ArrowRightIcon size={18} />
               </CarouselButton>
             </div>
-            <div role="group" aria-label="Lọc theo vùng" className="flex flex-wrap gap-2">
+            <div
+              role="group"
+              aria-label="Lọc theo vùng"
+              className="-mx-4 flex max-w-[100vw] gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+            >
               <RegionChip active={region === "all"} onClick={() => setRegion("all")}>
                 {ALL_LABEL}
               </RegionChip>
@@ -88,37 +92,35 @@ export function Journey() {
   );
 }
 
+/**
+ * All stops look the same at rest; hovering (or focusing) a card gives it the
+ * highlighted treatment: lift, deeper shadow, glass pills and a gold CTA.
+ */
 function JourneyCard({ story, index }: { story: JourneyStory; index: number }) {
   const number = String(index + 1).padStart(2, "0");
   const tag = `${number} / ${story.region}${story.featured ? " · Đặc biệt" : ""}`;
 
   return (
-    <article
-      className={cn(
-        "group relative isolate flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-panel bg-forest-deep p-5 text-accent-foreground shadow-card ring-1 ring-black/5 transition-transform duration-500 sm:p-6",
-        story.featured ? "md:scale-[1.04] md:shadow-float" : "md:hover:-translate-y-1",
-      )}
-    >
+    <article className="group relative isolate flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-panel bg-forest-deep p-5 text-accent-foreground shadow-card ring-1 ring-black/5 transition-[transform,box-shadow] duration-500 ease-out focus-within:-translate-y-2 focus-within:shadow-float hover:-translate-y-2 hover:shadow-float sm:p-6 md:focus-within:scale-[1.03] md:hover:scale-[1.03]">
+      {/* Decorative: the title below names the stop. */}
       <Image
         src={story.image}
-        alt={story.title}
+        alt=""
         fill
         sizes="(max-width: 768px) 85vw, 33vw"
-        className="-z-20 object-cover transition-transform duration-700 group-hover:scale-105"
+        className="-z-20 object-cover text-transparent transition-transform duration-700 group-hover:scale-105"
       />
       <div
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-gradient-to-t from-forest-deep from-20% via-forest-deep/80 via-45% to-transparent to-70%"
       />
 
-      <div className="flex items-start justify-between gap-2 whitespace-nowrap text-[0.66rem] font-semibold uppercase tracking-[0.06em]">
-        <span className={cn("min-w-0 px-3 py-1.5", story.featured ? "pill-glass" : "pill-light")}>
+      <div className="flex flex-wrap items-start justify-between gap-2 text-[0.66rem] font-semibold uppercase tracking-[0.06em]">
+        <span className="pill-light whitespace-nowrap px-3 py-1.5 transition-colors duration-300 group-focus-within:bg-forest-deep/55 group-focus-within:text-accent-foreground group-hover:bg-forest-deep/55 group-hover:text-accent-foreground group-hover:backdrop-blur-md">
           <PinIcon size={13} />
-          <span className="truncate">
-            {story.location} · {story.province}
-          </span>
+          {story.location} · {story.province}
         </span>
-        <span className="pill-glass shrink-0 px-3 py-1.5">{tag}</span>
+        <span className="pill-glass whitespace-nowrap px-3 py-1.5">{tag}</span>
       </div>
 
       <div className="flex flex-col gap-3">
@@ -128,10 +130,7 @@ function JourneyCard({ story, index }: { story: JourneyStory; index: number }) {
         <p className="text-sm leading-relaxed text-accent-foreground/80">{story.excerpt}</p>
         <a
           href="#"
-          className={cn(
-            "mt-2 w-fit px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em]",
-            story.featured ? "btn-gold" : "pill-glass transition-colors hover:bg-forest-soft/80",
-          )}
+          className="pill-glass mt-2 w-fit px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition-[background,color,box-shadow] duration-300 group-focus-within:border-transparent group-focus-within:bg-gradient-to-b group-focus-within:from-gold group-focus-within:to-gold-strong group-focus-within:text-gold-foreground group-hover:border-transparent group-hover:bg-gradient-to-b group-hover:from-gold group-hover:to-gold-strong group-hover:text-gold-foreground group-hover:shadow-[0_8px_20px_-10px_rgb(201_161_87/0.9)]"
         >
           Xem thêm
           <ArrowRightIcon size={14} />
@@ -177,7 +176,7 @@ function RegionChip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-4 py-2 text-sm transition-colors hover:cursor-pointer",
+        "shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm transition-colors hover:cursor-pointer",
         active
           ? "border-gold-strong/50 bg-gold/25 font-medium text-foreground"
           : "border-border bg-background text-foreground/80 hover:border-forest/40",

@@ -18,7 +18,7 @@ export function ShopCatalog() {
     return (
       <div className="grid gap-10 lg:grid-cols-[260px_1fr]">
         <aside className="hidden h-96 animate-pulse rounded-card bg-surface lg:block" />
-        <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3">
           {Array.from({ length: 6 }, (_, index) => (
             <div
               key={index}
@@ -66,7 +66,7 @@ export function ShopCatalog() {
         </div>
 
         {catalog.pageItems.length > 0 ? (
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3">
             {catalog.pageItems.map((product, index) => (
               <li key={product.id}>
                 <ProductCard product={product} priority={index < 3} />

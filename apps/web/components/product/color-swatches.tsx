@@ -14,7 +14,7 @@ interface ColorSwatchesProps {
 /** Row of colour dots showing the variants a product ships in; clickable when `onSelect` is given. */
 export function ColorSwatches({ colors, className, selectedColor, onSelect }: ColorSwatchesProps) {
   return (
-    <ul className={cn("flex items-center gap-2", className)}>
+    <ul className={cn("flex flex-wrap items-center gap-1.5 sm:gap-2", className)}>
       {colors.map((color) => {
         const isSelected = color === selectedColor;
 
@@ -22,7 +22,7 @@ export function ColorSwatches({ colors, className, selectedColor, onSelect }: Co
           return (
             <li
               key={color}
-              className="size-5 rounded-full border border-border"
+              className="size-4 rounded-full border border-border sm:size-5"
               style={{ backgroundColor: COLOR_META[color].hex }}
               title={COLOR_META[color].label}
             >
@@ -40,7 +40,7 @@ export function ColorSwatches({ colors, className, selectedColor, onSelect }: Co
               aria-pressed={isSelected}
               title={COLOR_META[color].label}
               className={cn(
-                "size-5 rounded-full border transition-transform hover:cursor-pointer hover:scale-110",
+                "size-4 rounded-full border transition-transform hover:cursor-pointer hover:scale-110 sm:size-5",
                 isSelected
                   ? "scale-110 border-foreground ring-1 ring-foreground ring-offset-1 ring-offset-background"
                   : "border-border",
