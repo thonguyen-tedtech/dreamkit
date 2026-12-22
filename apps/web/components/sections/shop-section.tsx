@@ -14,7 +14,7 @@ export function ShopSection() {
     useProductFilter(products.slice(0, 8));
 
   return (
-    <section id="shop" className="bg-background py-20 lg:py-28">
+    <section id="shop" className="scroll-mt-32 py-20 lg:py-28">
       <Container className="flex flex-col gap-10">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
@@ -36,7 +36,7 @@ export function ShopSection() {
             {Array.from({ length: 4 }, (_, index) => (
               <li
                 key={index}
-                className="aspect-[3/4] animate-pulse rounded-card bg-surface"
+                className="aspect-[3/4] animate-pulse rounded-panel bg-surface"
               />
             ))}
           </ul>
@@ -49,7 +49,7 @@ export function ShopSection() {
             ))}
           </ul>
         ) : (
-          <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-border py-20 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-panel border border-dashed border-border bg-background/60 py-20 text-center">
             <p className="font-display text-2xl text-foreground">
               Không có sản phẩm phù hợp
             </p>

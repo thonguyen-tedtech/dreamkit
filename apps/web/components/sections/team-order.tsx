@@ -17,7 +17,7 @@ const CONTACT_LINKS: readonly ContactLink[] = [
 ];
 
 const CONTACT_LINK_CLASSNAME =
-  "inline-flex h-14 items-center justify-center gap-2 rounded-card bg-accent px-9 text-sm font-medium uppercase tracking-label text-accent-foreground transition-colors duration-200 hover:bg-foreground/85";
+  "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-forest px-8 text-xs font-semibold uppercase tracking-[0.12em] text-accent-foreground transition-colors duration-200 hover:bg-forest-soft";
 
 const TEAM_PERKS: readonly TeamPerk[] = [
   {
@@ -36,20 +36,20 @@ const TEAM_PERKS: readonly TeamPerk[] = [
 
 export function TeamOrder() {
   return (
-    <section className="bg-background py-20 lg:py-24">
+    <section className="py-20 lg:py-24">
       <Container>
-        <div className="flex flex-col gap-10 rounded-card bg-surface px-8 py-12 lg:px-16">
+        <div className="flex flex-col gap-10 rounded-panel border border-border bg-surface px-8 py-14 shadow-card lg:px-16">
           <div className="flex flex-col gap-4 text-center">
-            <span className="text-xs font-medium uppercase tracking-label text-highlight">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-highlight">
               Liên hệ đặt đội
             </span>
-            <h2 className="font-display text-3xl text-foreground sm:text-4xl">
+            <h2 className="font-display text-3xl font-semibold text-foreground sm:text-4xl">
               Sẵn sàng cho mùa giải mới?
             </h2>
           </div>
           <ul className="grid gap-8 md:grid-cols-3">
             {TEAM_PERKS.map((perk) => (
-              <li key={perk.title} className="flex flex-col items-center gap-2 text-center">
+              <li key={perk.title} className="flex flex-col items-center gap-2 rounded-card bg-background/70 px-6 py-6 text-center">
                 <h3 className="text-sm font-semibold uppercase tracking-label text-foreground">
                   {perk.title}
                 </h3>

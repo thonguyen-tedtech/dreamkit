@@ -5,7 +5,7 @@ import { TESTIMONIALS } from "@dreamkit/shared/lib/products";
 
 export function Testimonials() {
   return (
-    <section id="feedback" className="bg-background py-20 lg:py-28">
+    <section id="feedback" className="scroll-mt-32 py-20 lg:py-28">
       <Container className="flex flex-col gap-12">
         <SectionHeading
           eyebrow="Feedback khách hàng"
@@ -17,7 +17,7 @@ export function Testimonials() {
           {TESTIMONIALS.map((testimonial) => (
             <li
               key={testimonial.id}
-              className="flex flex-col overflow-hidden rounded-card border border-border bg-surface"
+              className="flex flex-col overflow-hidden rounded-panel border border-border bg-background shadow-card"
             >
               <div className="relative aspect-[3/2] overflow-hidden">
                 <Image
@@ -29,10 +29,10 @@ export function Testimonials() {
                 />
               </div>
               <div className="flex flex-1 flex-col gap-4 p-8">
-                <p className="text-sm leading-relaxed text-foreground">
+                <p className="font-display text-lg leading-relaxed text-foreground">
                   &ldquo;{testimonial.quote}&rdquo;
                 </p>
-                <p className="mt-auto text-xs font-semibold uppercase tracking-label text-muted">
+                <p className="mt-auto border-t border-border pt-4 text-xs font-semibold uppercase tracking-[0.12em] text-forest-soft">
                   {testimonial.club}
                 </p>
               </div>

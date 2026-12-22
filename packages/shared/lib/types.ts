@@ -72,9 +72,16 @@ export interface Testimonial {
   readonly image: string;
 }
 
+export type JourneyRegion = "Miền Bắc" | "Miền Trung" | "Tây Nguyên" | "Miền Nam";
+
 export interface JourneyStory {
   readonly id: string;
   readonly location: string;
+  /** Province/area shown next to the location, e.g. "Đắk Lắk". */
+  readonly province: string;
+  readonly region: JourneyRegion;
+  /** Highlighted stop (larger card, gold call-to-action). */
+  readonly featured?: boolean;
   readonly title: string;
   readonly excerpt: string;
   readonly image: string;

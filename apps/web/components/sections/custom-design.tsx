@@ -28,20 +28,21 @@ const PROCESS_STEPS: readonly ProcessStep[] = [
 
 export function CustomDesign() {
   return (
-    <section id="custom" className="bg-accent py-20 text-accent-foreground lg:py-28">
-      <Container className="grid gap-14 lg:grid-cols-2 lg:items-center">
+    <section id="custom" className="scroll-mt-32 py-10 lg:py-14">
+      <Container>
+      <div className="grid gap-14 rounded-panel bg-forest px-6 py-14 text-accent-foreground shadow-float sm:px-10 lg:grid-cols-2 lg:items-center lg:px-16 lg:py-20">
         <div className="flex flex-col gap-10">
           <SectionHeading
             eyebrow="Dịch vụ thiết kế riêng"
             title="Liên hệ thiết kế riêng cho đội của bạn"
             description="Mỗi đội bóng là một câu chuyện. Hãy để chúng tôi biến câu chuyện đó thành bộ kit của riêng bạn."
-            className="[&_h2]:text-accent-foreground [&_p]:text-accent-foreground/70 [&_span]:text-highlight"
+            className="[&_h2]:text-accent-foreground [&_p]:text-accent-foreground/70 [&_span]:text-gold"
           />
           <ol className="flex flex-col gap-6">
             {PROCESS_STEPS.map((item) => (
               <li key={item.step} className="flex gap-5">
-                <span className="font-display text-2xl text-highlight">{item.step}</span>
-                <div className="flex flex-col gap-1 border-t border-accent-foreground/15 pt-1">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-gold/40 font-display text-lg font-semibold text-gold">{item.step}</span>
+                <div className="flex flex-col gap-1 pt-1">
                   <h3 className="text-sm font-semibold uppercase tracking-label">
                     {item.title}
                   </h3>
@@ -53,6 +54,7 @@ export function CustomDesign() {
         </div>
 
         <ContactForm />
+      </div>
       </Container>
     </section>
   );

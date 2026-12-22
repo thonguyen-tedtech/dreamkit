@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Button } from "@dreamkit/shared/components/ui/button";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { Container } from "@dreamkit/shared/components/ui/container";
 import { FEATURED_STORY } from "@dreamkit/shared/lib/products";
 
@@ -7,9 +7,9 @@ export function FeaturedSpotlight() {
   const story = FEATURED_STORY;
 
   return (
-    <section className="bg-background py-20 lg:py-28">
+    <section className="py-20 lg:py-28">
       <Container>
-        <div className="grid items-stretch overflow-hidden rounded-card border border-border lg:grid-cols-2">
+        <div className="grid items-stretch overflow-hidden rounded-panel bg-forest text-accent-foreground shadow-float lg:grid-cols-2">
           <div className="relative min-h-[20rem] lg:min-h-[28rem]">
             <Image
               src={story.image}
@@ -20,34 +20,37 @@ export function FeaturedSpotlight() {
             />
           </div>
 
-          <div className="flex flex-col justify-center gap-6 bg-surface p-10 lg:p-14">
-            <span className="text-xs font-medium uppercase tracking-label text-highlight">
+          <div className="flex flex-col justify-center gap-6 p-10 lg:p-14">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
               {story.club}
             </span>
-            <h2 className="font-display text-3xl leading-tight text-foreground sm:text-4xl">
+            <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
               {story.title}
             </h2>
-            <p className="text-base leading-relaxed text-muted">{story.body}</p>
+            <p className="text-base leading-relaxed text-accent-foreground/75">{story.body}</p>
 
-            <div className="flex items-center gap-6 border-t border-border pt-6">
+            <div className="flex items-center gap-6 border-t border-white/10 pt-6">
               {story.palette.map((swatch) => (
                 <div key={swatch.label} className="flex items-center gap-3">
                   <span
-                    className="size-8 rounded-full border border-border"
+                    className="size-8 rounded-full border border-white/20"
                     style={{ backgroundColor: swatch.hex }}
                     aria-hidden="true"
                   />
                   <div className="flex flex-col">
-                    <span className="text-xs font-semibold uppercase tracking-label text-foreground">
+                    <span className="text-xs font-semibold uppercase tracking-label text-accent-foreground">
                       {swatch.label}
                     </span>
-                    <span className="text-xs text-muted">{swatch.hex}</span>
+                    <span className="text-xs text-accent-foreground/60">{swatch.hex}</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <Button className="mt-2 w-fit">Xem câu chuyện</Button>
+            <a href="#" className="btn-gold mt-2 h-12 w-fit px-6 text-xs">
+              Xem câu chuyện
+              <ArrowRightIcon />
+            </a>
           </div>
         </div>
       </Container>

@@ -1,60 +1,62 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Button } from "@dreamkit/shared/components/ui/button";
 import { Container } from "@dreamkit/shared/components/ui/container";
 import { HERO_IMAGE } from "@dreamkit/shared/lib/products";
+import { ArrowRightIcon, CompassIcon } from "@/components/ui/icons";
 import { HeroProducts } from "./hero-products";
 
 export function Hero() {
   return (
-    <section className="relative isolate overflow-hidden bg-accent text-accent-foreground">
-      <Image
-        src={HERO_IMAGE}
-        alt="Bộ sưu tập áo đấu Dreamkit"
-        fill
-        priority
-        sizes="100vw"
-        className="-z-10 object-cover opacity-55"
-      />
-      <div
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-accent via-accent/80 to-accent/30"
-        aria-hidden="true"
-      />
+    <section className="pt-6 lg:pt-8">
+      <Container>
+        <div className="relative isolate overflow-hidden rounded-panel bg-forest-deep text-accent-foreground shadow-float">
+          <Image
+            src={HERO_IMAGE}
+            alt="Bộ sưu tập áo đấu Dreamkit"
+            fill
+            priority
+            sizes="100vw"
+            className="-z-20 object-cover opacity-60"
+          />
+          <div
+            className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-deep via-forest-deep/80 to-forest-deep/20"
+            aria-hidden="true"
+          />
 
-      <Container className="flex min-h-[80vh] flex-col justify-center gap-10 py-24">
-        <div className="flex max-w-2xl flex-col gap-7">
-          <span className="text-xs font-medium uppercase tracking-label text-highlight">
-            Bộ sưu tập 2024 · Thiết kế áo đấu
-          </span>
-          <h1 className="font-display text-5xl leading-[1.05] sm:text-6xl lg:text-7xl">
-            Áo đấu riêng, kể câu chuyện đội bóng của bạn.
-          </h1>
-          <p className="max-w-md text-base leading-relaxed text-accent-foreground/75">
-            Dreamkit thiết kế và sản xuất từng bộ kit theo bản sắc riêng của đội —
-            từ ý tưởng, phối màu đến sản phẩm hoàn thiện, tất cả tại Việt Nam.
-          </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link
-              href="/catalogue"
-              className="inline-flex h-14 items-center justify-center rounded-card bg-background px-9 text-sm font-medium uppercase tracking-label text-foreground transition-colors duration-200 hover:bg-surface"
-            >
-              Xem catalogue
-            </Link>
-            <Button
-              variant="outline"
-              size="lg"
-              className="border-accent-foreground hover:cursor-pointer text-white hover:bg-accent-foreground hover:text-accent"
-            >
-              Liên hệ thiết kế
-            </Button>
+          <div className="flex min-h-[72vh] flex-col justify-center gap-10 px-6 py-16 sm:px-10 lg:px-16 lg:py-20">
+            <div className="flex max-w-2xl flex-col gap-7">
+              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-gold backdrop-blur">
+                <CompassIcon size={14} />
+                Bộ sưu tập 2024 · Thiết kế áo đấu
+              </span>
+              <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+                Áo đấu riêng, kể câu chuyện đội bóng của bạn.
+              </h1>
+              <p className="max-w-md text-base leading-relaxed text-accent-foreground/75 sm:text-lg">
+                Dreamkit thiết kế và sản xuất từng bộ kit theo bản sắc riêng của đội —
+                từ ý tưởng, phối màu đến sản phẩm hoàn thiện, tất cả tại Việt Nam.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/#custom" className="btn-gold h-13 px-7 text-sm">
+                  Thiết kế ngay
+                  <ArrowRightIcon />
+                </Link>
+                <Link
+                  href="/catalogue"
+                  className="pill-glass h-13 px-7 text-sm font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-forest-soft/80"
+                >
+                  Xem catalogue
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-12 gap-y-6 border-t border-white/10 pt-8">
+              <Stat value="120+" label="Đội bóng đồng hành" />
+              <Stat value="100%" label="Made in Vietnam" />
+              <Stat value="7 ngày" label="Giao mẫu thiết kế" />
+              <HeroProducts />
+            </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-12 gap-y-6 border-t border-accent-foreground/15 pt-8">
-          <Stat value="120+" label="Đội bóng đồng hành" />
-          <Stat value="100%" label="Made in Vietnam" />
-          <Stat value="7 ngày" label="Giao mẫu thiết kế" />
-          <HeroProducts />
         </div>
       </Container>
     </section>
@@ -64,8 +66,8 @@ export function Hero() {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div>
-      <p className="font-display text-3xl">{value}</p>
-      <p className="text-xs uppercase tracking-label text-accent-foreground/60">{label}</p>
+      <p className="font-display text-3xl font-semibold text-gold">{value}</p>
+      <p className="text-xs uppercase tracking-[0.12em] text-accent-foreground/60">{label}</p>
     </div>
   );
 }

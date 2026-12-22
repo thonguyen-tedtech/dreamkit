@@ -266,6 +266,8 @@ export const JOURNEY_STORIES: readonly JourneyStory[] = [
   {
     id: "buon-me",
     location: "Buôn Mê",
+    province: "Đắk Lắk",
+    region: "Tây Nguyên",
     title: "Hành trình ở Buôn Mê",
     excerpt:
       "Dreamkit đồng hành cùng CLB Thongtin.land trong lần hợp tác đầu tiên, phủ công nghệ lên vùng đất Tây Nguyên.",
@@ -274,6 +276,9 @@ export const JOURNEY_STORIES: readonly JourneyStory[] = [
   {
     id: "thu-do",
     location: "Thủ Đô",
+    province: "Hà Nội",
+    region: "Miền Bắc",
+    featured: true,
     title: "Hành trình ở Thủ Đô",
     excerpt:
       "Đại diện Dreamkit vinh hạnh nhận giải thưởng cho những thiết kế áo đấu xuất sắc của CLB CAHN.",
@@ -282,6 +287,8 @@ export const JOURNEY_STORIES: readonly JourneyStory[] = [
   {
     id: "da-nang",
     location: "Đà Nẵng",
+    province: "Miền Trung",
+    region: "Miền Trung",
     title: "Hành trình ở Đà Nẵng",
     excerpt:
       "Dreamkit hân hạnh đồng hành cùng Trung tâm đào tạo bóng đá GOAT — dự án tâm huyết của thế hệ trẻ Việt.",

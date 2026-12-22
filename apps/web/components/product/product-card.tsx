@@ -22,10 +22,10 @@ function ProductCardImpl({ product, priority = false }: ProductCardProps) {
   const activeImage = images.find((image) => image.color === selectedColor) ?? images[0];
 
   return (
-    <article className="group flex flex-col">
-      <div className="relative aspect-square overflow-hidden rounded-card border border-border bg-surface">
+    <article className="group flex h-full flex-col rounded-panel border border-border bg-background p-3 shadow-card transition-transform duration-300 hover:-translate-y-1">
+      <div className="relative aspect-square overflow-hidden rounded-card bg-surface">
         {product.isNew ? (
-          <span className="absolute left-4 top-4 z-10 bg-accent px-2.5 py-1 text-[0.625rem] font-semibold uppercase tracking-label text-accent-foreground">
+          <span className="btn-gold absolute left-3 top-3 z-10 px-3 py-1 text-[0.625rem]">
             Mới
           </span>
         ) : null}
@@ -43,17 +43,17 @@ function ProductCardImpl({ product, priority = false }: ProductCardProps) {
         </Link>
       </div>
 
-      <div className="mt-4 flex flex-col gap-2">
-        <span className="text-[0.7rem] font-medium uppercase tracking-label text-highlight">
+      <div className="flex flex-1 flex-col gap-2 px-2 pb-2 pt-4">
+        <span className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-highlight">
           {product.category}
         </span>
         <Link href={`/shop/${product.id}`}>
-          <h3 className="text-sm font-medium leading-snug text-foreground hover:underline">
+          <h3 className="text-sm font-medium leading-snug text-foreground transition-colors hover:text-forest-soft">
             {product.name}
           </h3>
         </Link>
-        <div className="mt-1 flex items-center justify-between">
-          <span className="text-sm font-semibold text-foreground">
+        <div className="mt-auto flex items-center justify-between pt-1">
+          <span className="font-display text-base font-semibold text-forest">
             {formatPrice(product.price)}
           </span>
           <ColorSwatches
