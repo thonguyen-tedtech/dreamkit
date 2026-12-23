@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -71,6 +72,8 @@ export class TotpController {
     return this.totpService.disable(user, dto.code);
   }
 
+  // Token guessing.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Public()
   @Post('reset')
   @HttpCode(HttpStatus.OK)

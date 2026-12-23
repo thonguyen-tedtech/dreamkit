@@ -185,6 +185,11 @@ export async function registerApi(values: RegisterValues): Promise<RegisterResul
   };
 }
 
+/** Asks the API to clear its HttpOnly session cookie. Never throws. */
+export async function logoutApi(): Promise<void> {
+  await apiFetch<void>("/api/auth/logout", { method: "POST" });
+}
+
 /** Loads the current user profile using a stored access token. */
 export async function getMeApi(
   accessToken: string,

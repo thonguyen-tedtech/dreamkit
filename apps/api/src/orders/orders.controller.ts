@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Controller,
   Get,
@@ -39,6 +40,8 @@ import { UpdateOrderDto } from './dto/update-order.dto';
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  // Fake orders hold stock and notify admins.
+  @Throttle({ default: { limit: 10, ttl: 10 * 60_000 } })
   @Public()
   @UseGuards(OptionalJwtAuthGuard)
   @Post()
@@ -53,6 +56,8 @@ export class OrdersController {
     return this.ordersService.create(createOrderDto, user);
   }
 
+  // Order code guessing.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Public()
   @Get('track/:hash')
   @ApiOperation({ summary: 'Track order by tracking reference', security: [] })

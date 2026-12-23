@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 import {
@@ -38,6 +39,8 @@ import { RedisModule } from './redis/redis.module';
           configService.get<string>('DB_MIGRATIONS_RUN', 'true') === 'true',
       }),
     }),
+    // Per-IP request budget; sensitive routes tighten it with @Throttle.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }]),
     RedisModule,
     AuthModule,
     UsersModule,
@@ -49,6 +52,8 @@ import { RedisModule } from './redis/redis.module';
     UploadsModule,
   ],
   providers: [
+    // First, so floods are rejected before any auth work.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

@@ -18,8 +18,26 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
   transpilePackages: ["@dreamkit/shared"],
   trailingSlash: true,
+  poweredByHeader: false,
   basePath: isGithubPages ? `/${repository}` : undefined,
   assetPrefix: isGithubPages ? `/${repository}/` : undefined,
+  async headers() {
+    // Not applied to a static export (GitHub Pages ignores them).
+    if (isGithubPages) {
+      return [];
+    }
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     if (isGithubPages) {
       return [];

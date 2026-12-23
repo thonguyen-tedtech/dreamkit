@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -51,6 +52,15 @@ describe('AuthService two-step login', () => {
     }).compile();
     service = moduleRef.get(AuthService);
     jwt = moduleRef.get(JwtService);
+  });
+
+  it('keeps self-registration shut unless ALLOW_SELF_REGISTRATION=true', async () => {
+    await expect(
+      service.register({
+        email: 'new@example.com',
+        password: 'password123',
+      } as never),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('issues a session straight away without TOTP', async () => {

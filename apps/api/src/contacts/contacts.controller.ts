@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Controller,
   Get,
@@ -34,6 +35,8 @@ import { UpdateContactStatusDto } from './dto/update-contact-status.dto';
 export class ContactsController {
   constructor(private readonly contactsService: ContactsService) {}
 
+  // Spam; each message notifies admins.
+  @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
   @Public()
   @Post()
   @ApiOperation({ summary: 'Submit a contact message', security: [] })

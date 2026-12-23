@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -38,6 +39,8 @@ export class AuthController {
     private readonly configService: ConfigService,
   ) {}
 
+  // Each sign-up sends an email.
+  @Throttle({ default: { limit: 5, ttl: 60 * 60_000 } })
   @Public()
   @Post('register')
   @ApiOperation({ summary: 'Self-service registration', security: [] })
@@ -50,6 +53,8 @@ export class AuthController {
     return this.authService.register(registerDto);
   }
 
+  // Token guessing.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Public()
   @Post('verify-email')
   @ApiOperation({ summary: 'Verify email with token', security: [] })
@@ -59,6 +64,8 @@ export class AuthController {
     return this.authService.verifyEmail(verifyEmailDto.token);
   }
 
+  // Password guessing.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Public()
   @UseGuards(AuthGuard('local'))
   @Post('login')
@@ -87,6 +94,8 @@ export class AuthController {
     return result;
   }
 
+  // Code guessing (the account also locks after 5 wrong codes).
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Public()
   @Post('login/totp')
   @HttpCode(200)
@@ -111,6 +120,8 @@ export class AuthController {
     return result;
   }
 
+  // Each request sends an email.
+  @Throttle({ default: { limit: 3, ttl: 10 * 60_000 } })
   @Public()
   @Post('totp/recovery')
   @HttpCode(200)
@@ -126,21 +137,37 @@ export class AuthController {
     return this.authService.requestTotpReset(dto.mfaToken);
   }
 
+  @Public()
+  @Post('logout')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Clear the session cookie', security: [] })
+  logout(@Res({ passthrough: true }) response: Response): void {
+    response.clearCookie(
+      this.configService.get<string>('JWT_COOKIE_NAME', 'access_token'),
+      this.sessionCookieOptions(),
+    );
+  }
+
+  private sessionCookieOptions() {
+    return {
+      httpOnly: true,
+      secure:
+        this.configService.get<string>('JWT_COOKIE_SECURE', 'false') === 'true',
+      sameSite: this.configService.get<string>(
+        'JWT_COOKIE_SAME_SITE',
+        'lax',
+      ) as 'lax' | 'strict' | 'none',
+      path: '/',
+    };
+  }
+
   private setSessionCookie(response: Response, accessToken: string): void {
     const cookieName = this.configService.get<string>(
       'JWT_COOKIE_NAME',
       'access_token',
     );
-    const sameSite = this.configService.get<string>(
-      'JWT_COOKIE_SAME_SITE',
-      'lax',
-    );
-
     response.cookie(cookieName, accessToken, {
-      httpOnly: true,
-      secure:
-        this.configService.get<string>('JWT_COOKIE_SECURE', 'false') === 'true',
-      sameSite: sameSite as 'lax' | 'strict' | 'none',
+      ...this.sessionCookieOptions(),
       maxAge: parseExpiresInToMs(
         this.configService.get<string>('JWT_EXPIRES_IN', '1d'),
       ),

@@ -1,5 +1,9 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { EntityManager } from 'typeorm';
@@ -218,11 +222,45 @@ describe('OrdersService', () => {
     });
 
     it('computes totalAmount as the line-item sum minus discount', async () => {
-      await service.create({ ...guestDto, discount: 50_000 });
+      await service.create({ ...guestDto, discount: 50_000 }, adminUser);
 
       expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 150_000, discount: 50_000 }),
       );
+    });
+
+    it('refuses a manual discount from a guest or member', async () => {
+      await expect(
+        service.create({ ...guestDto, discount: 50_000 }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.create({ ...guestDto, discount: 50_000 }, memberUser),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockCreateOrder).not.toHaveBeenCalled();
+    });
+
+    it('refuses a custom-price order from a guest', async () => {
+      await expect(
+        service.create({
+          ...guestDto,
+          items: [{ customizationDetails: [{ size: 'M', quantity: 1 }] }],
+          productDesignMode: ProductDesignMode.Custom,
+          customDesignImages: ['https://cdn.example.com/design.webp'],
+          customPrice: 1,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockCreateOrder).not.toHaveBeenCalled();
+    });
+
+    it('gives each order a random DK-#####-##### code', async () => {
+      await service.create(guestDto);
+      await service.create(guestDto);
+
+      const hashes = mockCreateOrder.mock.calls.map(
+        ([input]) => (input as { hash: string }).hash,
+      );
+      expect(hashes[0]).toMatch(/^DK-\d{5}-\d{5}$/);
+      expect(hashes[0]).not.toBe(hashes[1]);
     });
 
     it('defaults discount to 0 when not supplied', async () => {
@@ -235,7 +273,7 @@ describe('OrdersService', () => {
 
     it('throws BadRequestException when discount exceeds the line-item sum', async () => {
       await expect(
-        service.create({ ...guestDto, discount: 999_999 }),
+        service.create({ ...guestDto, discount: 999_999 }, adminUser),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -245,7 +283,7 @@ describe('OrdersService', () => {
       expect(result).toEqual({ ...savedOrder, payment: null });
     });
 
-    it('generates a server-side hash in the DK-<phone5>-<ts5> format (never caller-supplied)', async () => {
+    it('generates a server-side DK-#####-##### hash (never caller-supplied)', async () => {
       let constructedDoc: Record<string, unknown> | undefined;
       mockCreateOrder.mockImplementationOnce((doc: Record<string, unknown>) => {
         constructedDoc = doc;
@@ -256,9 +294,6 @@ describe('OrdersService', () => {
 
       expect(constructedDoc?.hash).toEqual(
         expect.stringMatching(/^DK-\d{5}-\d{5}$/),
-      );
-      expect(constructedDoc?.hash).toEqual(
-        expect.stringContaining('DK-50100-'),
       );
     });
 
@@ -289,11 +324,14 @@ describe('OrdersService', () => {
         percent: 10,
       });
 
-      await service.create({
-        ...guestDto,
-        discountCode: 'summer10',
-        discount: 20_000,
-      });
+      await service.create(
+        {
+          ...guestDto,
+          discountCode: 'summer10',
+          discount: 20_000,
+        },
+        adminUser,
+      );
 
       // lineItemSum 200_000 -> afterPercent 180_000 -> totalAmount 160_000
       expect(mockCreateOrder).toHaveBeenCalledWith(
@@ -507,13 +545,16 @@ describe('OrdersService', () => {
     });
 
     it('sets status to In Production for a Custom productDesignMode order', async () => {
-      await service.create({
-        ...guestDto,
-        items: [{ customizationDetails: [{ size: 'M', quantity: 2 }] }],
-        productDesignMode: ProductDesignMode.Custom,
-        customDesignImages: ['https://cdn.example.com/design.webp'],
-        customPrice: 1_500_000,
-      });
+      await service.create(
+        {
+          ...guestDto,
+          items: [{ customizationDetails: [{ size: 'M', quantity: 2 }] }],
+          productDesignMode: ProductDesignMode.Custom,
+          customDesignImages: ['https://cdn.example.com/design.webp'],
+          customPrice: 1_500_000,
+        },
+        adminUser,
+      );
 
       expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -525,13 +566,16 @@ describe('OrdersService', () => {
     });
 
     it('stores Custom items without a product and skips product lookup and stock changes', async () => {
-      await service.create({
-        ...guestDto,
-        items: [{ customizationDetails: [{ size: 'L', quantity: 3 }] }],
-        productDesignMode: ProductDesignMode.Custom,
-        customDesignImages: ['https://cdn.example.com/design.webp'],
-        customPrice: 1_500_000,
-      });
+      await service.create(
+        {
+          ...guestDto,
+          items: [{ customizationDetails: [{ size: 'L', quantity: 3 }] }],
+          productDesignMode: ProductDesignMode.Custom,
+          customDesignImages: ['https://cdn.example.com/design.webp'],
+          customPrice: 1_500_000,
+        },
+        adminUser,
+      );
 
       expect(mockProductsService.findOne).not.toHaveBeenCalled();
       expect(mockProductsService.decrementStock).not.toHaveBeenCalled();
@@ -553,25 +597,31 @@ describe('OrdersService', () => {
 
     it('rejects a Custom order whose items include a productId', async () => {
       await expect(
-        service.create({
-          ...guestDto,
-          productDesignMode: ProductDesignMode.Custom,
-          customDesignImages: ['https://cdn.example.com/design.webp'],
-          customPrice: 1_500_000,
-        }),
+        service.create(
+          {
+            ...guestDto,
+            productDesignMode: ProductDesignMode.Custom,
+            customDesignImages: ['https://cdn.example.com/design.webp'],
+            customPrice: 1_500_000,
+          },
+          adminUser,
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(mockCreateOrder).not.toHaveBeenCalled();
     });
 
     it('uses customPrice as the order total for a Custom order', async () => {
-      await service.create({
-        ...guestDto,
-        items: [{ customizationDetails: [{ size: 'M', quantity: 5 }] }],
-        productDesignMode: ProductDesignMode.Custom,
-        customDesignImages: ['https://cdn.example.com/design.webp'],
-        customPrice: 1_500_000,
-        discount: 100_000,
-      });
+      await service.create(
+        {
+          ...guestDto,
+          items: [{ customizationDetails: [{ size: 'M', quantity: 5 }] }],
+          productDesignMode: ProductDesignMode.Custom,
+          customDesignImages: ['https://cdn.example.com/design.webp'],
+          customPrice: 1_500_000,
+          discount: 100_000,
+        },
+        adminUser,
+      );
 
       expect(mockCreateOrder).toHaveBeenCalledWith(
         expect.objectContaining({ totalAmount: 1_400_000, discount: 100_000 }),
@@ -787,7 +837,27 @@ describe('OrdersService', () => {
       expect(mockOrderRepository.findOne).toHaveBeenCalledWith(
         expect.objectContaining({ where: { hash: 'abc-123' } }),
       );
-      expect(result).toEqual(order);
+      expect(result).toMatchObject({ id: 'order-1', hash: 'abc-123' });
+    });
+
+    it('hides the account and email and masks the phone', async () => {
+      mockOrderRepository.findOne.mockResolvedValue({
+        id: 'order-1',
+        hash: 'abc-123',
+        userId: 'user-1',
+        user: { id: 'user-1', email: 'member@example.com' },
+        email: 'member@example.com',
+        phone: '0901234567',
+        name: 'Jane',
+      });
+
+      const result = await service.findByHash('abc-123');
+
+      expect(result.user).toBeNull();
+      expect(result.userId).toBeNull();
+      expect(result.email).toBeUndefined();
+      expect(result.phone).toBe('090****567');
+      expect(result.name).toBe('Jane');
     });
 
     it('throws NotFoundException when no order matches the hash', async () => {

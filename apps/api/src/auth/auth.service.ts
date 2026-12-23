@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -14,6 +15,7 @@ import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 import { TotpService } from './totp/totp.service';
+import { resolveJwtSecret } from './jwt-secret';
 
 export interface JwtPayload {
   sub: string;
@@ -53,6 +55,14 @@ export class AuthService {
   ) {}
 
   async register(registerDto: RegisterDto) {
+    // No app offers sign-up today; keep the endpoint shut unless enabled.
+    if (
+      this.configService.get<string>('ALLOW_SELF_REGISTRATION', 'false') !==
+      'true'
+    ) {
+      throw new NotFoundException('Registration is disabled');
+    }
+
     const existing = await this.usersService.findByEmail(registerDto.email);
     if (existing) {
       throw new ConflictException('Email already in use');
@@ -202,6 +212,6 @@ export class AuthService {
    * JWT guard as a session.
    */
   private mfaSecret(): string {
-    return `${this.configService.get<string>('JWT_SECRET', 'change-me')}:mfa`;
+    return `${resolveJwtSecret(this.configService)}:mfa`;
   }
 }

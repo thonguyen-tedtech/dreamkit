@@ -12,6 +12,7 @@ import { LocalStrategy } from './strategies/local.strategy';
 import { UserTotp } from './totp/entities/user-totp.entity';
 import { TotpController } from './totp/totp.controller';
 import { TotpService } from './totp/totp.service';
+import { resolveJwtSecret } from './jwt-secret';
 
 @Module({
   imports: [
@@ -25,7 +26,7 @@ import { TotpService } from './totp/totp.service';
       useFactory: (configService: ConfigService) => {
         const expiresIn = configService.get<string>('JWT_EXPIRES_IN') ?? '1d';
         return {
-          secret: configService.get<string>('JWT_SECRET', 'change-me'),
+          secret: resolveJwtSecret(configService),
           signOptions: { expiresIn: expiresIn as never },
         };
       },

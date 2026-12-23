@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LoginValues } from "@dreamkit/shared/lib/auth-validation";
-import { getMeApi, loginApi, type AuthSession } from "@dreamkit/shared/lib/auth-api";
+import { getMeApi, loginApi, logoutApi, type AuthSession } from "@dreamkit/shared/lib/auth-api";
 import { loginTotpApi } from "@dreamkit/shared/lib/totp-api";
 import {
   clearSessionCookie,
@@ -126,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     persistSession(null);
+    void logoutApi();
   }, [persistSession]);
 
   const value = useMemo<AuthContextValue>(

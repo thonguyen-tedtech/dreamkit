@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -105,6 +106,17 @@ export class OrdersService {
       );
     }
 
+    // Prices come from the catalog. Only admins (orders taken by phone/Zalo)
+    // may name their own price or knock an amount off.
+    if (
+      currentUser?.role !== UserRole.Admin &&
+      (isCustom || createOrderDto.discount !== undefined)
+    ) {
+      throw new ForbiddenException(
+        'Only admins can create custom-price orders or set a manual discount',
+      );
+    }
+
     const touchedProductIds: string[] = [];
 
     const orderId = await this.dataSource.transaction(async (manager) => {
@@ -206,9 +218,7 @@ export class OrdersService {
       const phone = createOrderDto.phone ?? currentUser?.phone;
 
       if (!phone) {
-        throw new BadRequestException(
-          'phone is required to generate an order hash',
-        );
+        throw new BadRequestException('phone is required for an order');
       }
 
       // Pre-orders are paid up front by bank transfer (VietQR), never COD.
@@ -246,7 +256,7 @@ export class OrdersService {
         phone: createOrderDto.phone,
         email: createOrderDto.email,
         note: createOrderDto.note,
-        hash: generateOrderHash(phone),
+        hash: generateOrderHash(),
       });
 
       const saved = await orderRepository.save(order);
@@ -296,8 +306,21 @@ export class OrdersService {
     return this.present(order);
   }
 
+  /**
+   * Public tracking by order code. Leaves out the account and email and
+   * masks the phone: the code is all a visitor needs to know.
+   */
   async findByHash(hash: string): Promise<OrderResponse> {
-    return this.loadOrder({ hash }, `Order with hash "${hash}" not found`);
+    const order = await this.loadOrder(
+      { hash },
+      `Order with hash "${hash}" not found`,
+    );
+    return Object.assign(order, {
+      user: null,
+      userId: null,
+      email: undefined,
+      phone: maskPhone(order.phone),
+    });
   }
 
   async update(
@@ -429,4 +452,12 @@ export function describeNewOrder(order: Order): {
     url: '/orders/',
     tag: `order-${order.id}`,
   };
+}
+
+/** "0901234567" → "090****567". */
+export function maskPhone(phone?: string | null): string | undefined {
+  if (!phone) return undefined;
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7) return '*'.repeat(digits.length);
+  return `${digits.slice(0, 3)}${'*'.repeat(digits.length - 6)}${digits.slice(-3)}`;
 }
