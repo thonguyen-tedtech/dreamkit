@@ -36,6 +36,7 @@ Cross-module behavior worth knowing before touching these services:
 
 - `OrdersService.create` runs in one `DataSource.transaction`: it reads products through `ProductsService.findOne(id, manager)` and decrements stock with `ProductsService.decrementStock` (a guarded `UPDATE … WHERE stock >= qty`), so concurrent orders cannot oversell; product caches are invalidated after commit. Order responses always carry `user` (sanitized, or `null`) and `items[].product` (or `null`) — see `OrdersService.present`.
 - `UsersService.assertLastAdmin` blocks demoting or deleting the last remaining admin — relevant to any change touching `UsersService.update`/`remove`.
+- Admin two-factor: `AuthService.login` returns `{ mfaRequired: true, mfaToken }` instead of a session when the user has TOTP on (`src/auth/totp/`). The mfaToken is signed with `JWT_SECRET + ':mfa'`, so it never passes the session guard; `POST /auth/login/totp` exchanges it plus a code for the session. TOTP secrets live in the separate `user_totp` table, never on `users`.
 - `UsersService.sanitizeUser` strips `password` and email-verification fields before a user is returned anywhere. Reuse it (or an equivalent explicit DTO) instead of returning a raw `User` entity from a new endpoint.
 
 ### Testing notes

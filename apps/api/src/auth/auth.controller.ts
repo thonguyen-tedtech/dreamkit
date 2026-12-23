@@ -1,11 +1,21 @@
-import { Body, Controller, Post, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ApiConflictResponse,
   ApiForbiddenResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiResponse,
+  ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
@@ -17,6 +27,7 @@ import { Public } from './decorators/public.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
+import { LoginTotpDto, TotpRecoveryDto } from './totp/dto/totp.dto';
 import { parseExpiresInToMs } from './utils/jwt-expires.util';
 
 @ApiTags('Auth')
@@ -63,13 +74,59 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
   @ApiForbiddenResponse({ description: 'Email not verified' })
-  login(
+  async login(
     @CurrentUser() user: User,
     @Body() _loginDto: LoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {
     void _loginDto;
-    const result = this.authService.login(user);
+    const result = await this.authService.login(user);
+    if (!result.mfaRequired) {
+      this.setSessionCookie(response, result.accessToken);
+    }
+    return result;
+  }
+
+  @Public()
+  @Post('login/totp')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Second login step: authenticator code',
+    security: [],
+    description:
+      'Exchanges the mfaToken from POST /auth/login plus a 6-digit code for a session.',
+  })
+  @ApiOkResponse({ description: 'JWT access token and user profile' })
+  @ApiUnauthorizedResponse({ description: 'Invalid code or expired mfaToken' })
+  @ApiTooManyRequestsResponse({ description: 'Too many wrong codes' })
+  async loginTotp(
+    @Body() dto: LoginTotpDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.completeTotpLogin(
+      dto.mfaToken,
+      dto.code,
+    );
+    this.setSessionCookie(response, result.accessToken);
+    return result;
+  }
+
+  @Public()
+  @Post('totp/recovery')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Lost authenticator: email a reset link to TOTP_RECOVERY_EMAIL',
+    security: [],
+  })
+  @ApiOkResponse({ description: 'Reset link sent; returns the masked address' })
+  @ApiServiceUnavailableResponse({
+    description: 'Recovery email not configured or could not be sent',
+  })
+  requestTotpReset(@Body() dto: TotpRecoveryDto) {
+    return this.authService.requestTotpReset(dto.mfaToken);
+  }
+
+  private setSessionCookie(response: Response, accessToken: string): void {
     const cookieName = this.configService.get<string>(
       'JWT_COOKIE_NAME',
       'access_token',
@@ -79,7 +136,7 @@ export class AuthController {
       'lax',
     );
 
-    response.cookie(cookieName, result.accessToken, {
+    response.cookie(cookieName, accessToken, {
       httpOnly: true,
       secure:
         this.configService.get<string>('JWT_COOKIE_SECURE', 'false') === 'true',
@@ -88,7 +145,5 @@ export class AuthController {
         this.configService.get<string>('JWT_EXPIRES_IN', '1d'),
       ),
     });
-
-    return result;
   }
 }

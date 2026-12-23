@@ -12,6 +12,7 @@ import {
 import type { AuthUser } from "@dreamkit/shared/lib/types";
 import { useAuth } from "./auth-context";
 import { TextField } from "./text-field";
+import { TotpStep } from "./totp-step";
 
 const EMPTY: LoginValues = { email: "", password: "" };
 
@@ -25,6 +26,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   const [errors, setErrors] = useState<FieldErrors<LoginValues>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,6 +41,10 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     setIsSubmitting(true);
     try {
       const result = await signIn(values);
+      if (result.ok === "mfa") {
+        setMfaToken(result.mfaToken);
+        return;
+      }
       if (!result.ok) {
         setFormError(result.message);
         return;
@@ -47,6 +53,19 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (mfaToken) {
+    return (
+      <TotpStep
+        mfaToken={mfaToken}
+        onSuccess={onSuccess}
+        onBack={() => {
+          setMfaToken(null);
+          setValues((current) => ({ ...current, password: "" }));
+        }}
+      />
+    );
   }
 
   return (

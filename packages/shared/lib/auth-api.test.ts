@@ -9,6 +9,23 @@ afterEach(() => {
 });
 
 describe("loginApi", () => {
+  it("returns the mfa challenge when the account uses an authenticator app", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: async () => ({ mfaRequired: true, mfaToken: "mfa.jwt.token" }),
+      }),
+    );
+
+    expect(await loginApi({ email: "admin@dreamkit.vn", password: "x" })).toEqual({
+      ok: true,
+      mfaRequired: true,
+      mfaToken: "mfa.jwt.token",
+    });
+  });
+
   it("returns a session on success", async () => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockResolvedValue({
@@ -31,7 +48,7 @@ describe("loginApi", () => {
     });
 
     expect(result.ok).toBe(true);
-    if (result.ok) {
+    if (result.ok && !result.mfaRequired) {
       expect(result.session.accessToken).toBe("jwt-token");
       expect(result.session.user.role).toBe("customer");
     }

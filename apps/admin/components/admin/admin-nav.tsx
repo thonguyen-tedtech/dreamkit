@@ -10,6 +10,7 @@ const ADMIN_LINKS = [
   { href: "/orders/", label: "Đơn hàng" },
   { href: "/discount-codes/", label: "Mã giảm giá" },
   { href: "/contacts/", label: "Liên hệ" },
+  { href: "/settings/", label: "Cài đặt" },
 ] as const;
 
 /** Sidebar on desktop, a horizontally scrolling strip of pills on phones. */

@@ -72,6 +72,15 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Email. Defaults to the local Mailpit catcher; set SMTP_* for real mail.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-Dreamkit <noreply@dreamkit.local>}
+      # Two-factor reset links go to this mailbox and open this admin URL.
+      TOTP_RECOVERY_EMAIL: ${TOTP_RECOVERY_EMAIL:-}
+      ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://localhost:13001}
     ports:
       - "${API_PORT:-8000}:18000"
     volumes:
@@ -103,6 +112,14 @@ services:
       - "${ADMIN_PORT:-3001}:13001"
     depends_on:
       - api
+
+  # Development mail catcher: every email the API sends shows up at
+  # http://localhost:18025 instead of being delivered.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_PORT:-18025}:8025"
 
 volumes:
   postgres-data:

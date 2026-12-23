@@ -106,6 +106,27 @@ Until all four are set, pre-orders are refused with 503. Payments are matched
 by hand: when the money arrives, an admin clicks **Xác nhận đã nhận tiền** on
 the order.
 
+## Admin two-factor sign-in (TOTP)
+
+Each admin can add an authenticator app (Google Authenticator, Authy,
+1Password…) in **Admin → Cài đặt → Xác thực hai bước**. Once it's on, sign-in
+asks for the 6-digit code after the password.
+
+- Codes work once (no replay); 5 wrong codes lock the code step for 15 minutes.
+- **Lost the app?** On the code step choose *“Mất ứng dụng xác thực? Gửi link
+  đặt lại qua email”*. The API emails a one-time link (valid 30 minutes) to
+  `TOTP_RECOVERY_EMAIL`. Opening it and confirming turns two-factor off for
+  that account; sign in with the password and set it up again. Only someone
+  who knows the password can request the link.
+
+```bash
+TOTP_RECOVERY_EMAIL=owner@yourdomain.vn   # mailbox only trusted people read
+SMTP_HOST=... SMTP_PORT=587 SMTP_USER=... SMTP_PASS=... MAIL_FROM=...
+```
+
+In development leave `SMTP_*` empty: Docker sends mail to **Mailpit**, and
+every email (including reset links) shows up at http://localhost:18025.
+
 ## Admin push notifications (PWA)
 
 The admin site can be installed as an app and sends a push notification to

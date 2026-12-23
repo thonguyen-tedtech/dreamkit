@@ -13,12 +13,34 @@ import { MailService } from '../mail/mail.service';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
+import { TotpService } from './totp/totp.service';
 
 export interface JwtPayload {
   sub: string;
   email: string;
   role: UserRole;
 }
+
+interface MfaPayload {
+  sub: string;
+  typ: 'mfa';
+}
+
+/** How long the password step stays valid while the code is entered. */
+const MFA_TOKEN_TTL = '5m';
+
+export interface SessionResult {
+  mfaRequired: false;
+  accessToken: string;
+  user: ReturnType<UsersService['sanitizeUser']>;
+}
+
+export interface MfaChallengeResult {
+  mfaRequired: true;
+  mfaToken: string;
+}
+
+export type LoginResult = SessionResult | MfaChallengeResult;
 
 @Injectable()
 export class AuthService {
@@ -27,6 +49,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
+    private readonly totpService: TotpService,
   ) {}
 
   async register(registerDto: RegisterDto) {
@@ -104,11 +127,46 @@ export class AuthService {
     return user;
   }
 
-  login(user: User) {
+  /**
+   * Password step. Accounts with an authenticator app get a short-lived
+   * `mfaToken` instead of a session, to exchange via `completeTotpLogin`.
+   */
+  async login(user: User): Promise<LoginResult> {
     if (!user.isEmailVerified) {
       throw new ForbiddenException('Email not verified');
     }
 
+    if (await this.totpService.isEnabled(user.id)) {
+      const payload: MfaPayload = { sub: user.id, typ: 'mfa' };
+      return {
+        mfaRequired: true,
+        mfaToken: this.jwtService.sign(payload, {
+          secret: this.mfaSecret(),
+          expiresIn: MFA_TOKEN_TTL,
+        }),
+      };
+    }
+
+    return this.issueSession(user);
+  }
+
+  /** Code step: checks the authenticator code and issues the session. */
+  async completeTotpLogin(
+    mfaToken: string,
+    code: string,
+  ): Promise<SessionResult> {
+    const user = await this.userFromMfaToken(mfaToken);
+    await this.totpService.verifyCode(user.id, code);
+    return this.issueSession(user);
+  }
+
+  /** Lost authenticator: emails a reset link (password already verified). */
+  async requestTotpReset(mfaToken: string) {
+    const user = await this.userFromMfaToken(mfaToken);
+    return this.totpService.requestReset(user);
+  }
+
+  private issueSession(user: User): SessionResult {
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
@@ -116,8 +174,34 @@ export class AuthService {
     };
 
     return {
+      mfaRequired: false,
       accessToken: this.jwtService.sign(payload),
       user: this.usersService.sanitizeUser(user),
     };
+  }
+
+  private async userFromMfaToken(mfaToken: string): Promise<User> {
+    let payload: MfaPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<MfaPayload>(mfaToken, {
+        secret: this.mfaSecret(),
+      });
+    } catch {
+      throw new UnauthorizedException(
+        'Your sign-in expired. Enter your password again.',
+      );
+    }
+    if (payload.typ !== 'mfa') {
+      throw new UnauthorizedException('Invalid sign-in token');
+    }
+    return this.usersService.findEntityById(payload.sub);
+  }
+
+  /**
+   * A key distinct from the session key, so an mfaToken can never pass the
+   * JWT guard as a session.
+   */
+  private mfaSecret(): string {
+    return `${this.configService.get<string>('JWT_SECRET', 'change-me')}:mfa`;
   }
 }

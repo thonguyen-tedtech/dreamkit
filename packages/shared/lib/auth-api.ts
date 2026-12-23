@@ -20,6 +20,12 @@ export interface LoginApiResponse {
   readonly user: ApiUser;
 }
 
+/** Password accepted, but the account needs an authenticator code next. */
+export interface LoginMfaApiResponse {
+  readonly mfaRequired: true;
+  readonly mfaToken: string;
+}
+
 export interface RegisterApiResponse {
   readonly message: string;
   readonly email: string;
@@ -38,7 +44,15 @@ export type AuthErrorCode =
 
 export interface AuthSuccess {
   readonly ok: true;
+  readonly mfaRequired?: false;
   readonly session: AuthSession;
+}
+
+/** Second step needed: send `mfaToken` with a code to `loginTotpApi`. */
+export interface AuthMfaChallenge {
+  readonly ok: true;
+  readonly mfaRequired: true;
+  readonly mfaToken: string;
 }
 
 export interface AuthFailure {
@@ -47,7 +61,7 @@ export interface AuthFailure {
   readonly message: string;
 }
 
-export type AuthResult = AuthSuccess | AuthFailure;
+export type AuthResult = AuthSuccess | AuthMfaChallenge | AuthFailure;
 
 export interface RegisterSuccess {
   readonly ok: true;
@@ -81,7 +95,7 @@ export function mapApiUserToAuthUser(apiUser: ApiUser): AuthUser {
 
 /** Authenticates with email/password and returns a JWT session. */
 export async function loginApi(values: LoginValues): Promise<AuthResult> {
-  const result = await apiFetch<LoginApiResponse>("/api/auth/login", {
+  const result = await apiFetch<LoginApiResponse | LoginMfaApiResponse>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({
       email: values.email.trim(),
@@ -113,11 +127,16 @@ export async function loginApi(values: LoginValues): Promise<AuthResult> {
     };
   }
 
+  if ("mfaRequired" in result.data && result.data.mfaRequired) {
+    return { ok: true, mfaRequired: true, mfaToken: result.data.mfaToken };
+  }
+
+  const data = result.data as LoginApiResponse;
   return {
     ok: true,
     session: {
-      user: mapApiUserToAuthUser(result.data.user),
-      accessToken: result.data.accessToken,
+      user: mapApiUserToAuthUser(data.user),
+      accessToken: data.accessToken,
     },
   };
 }

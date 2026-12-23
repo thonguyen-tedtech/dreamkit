@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LoginValues } from "@dreamkit/shared/lib/auth-validation";
 import { getMeApi, loginApi, type AuthSession } from "@dreamkit/shared/lib/auth-api";
+import { loginTotpApi } from "@dreamkit/shared/lib/totp-api";
 import {
   clearSessionCookie,
   isAdmin,
@@ -84,6 +85,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [persistSession]);
 
+  /** Keeps the session only for admin accounts. */
+  const acceptSession = useCallback(
+    (session: AuthSession): SignInResult => {
+      if (!isAdmin(session.user)) {
+        return { ok: false, message: NOT_ADMIN_MESSAGE, code: "not_admin" };
+      }
+      persistSession(session);
+      return { ok: true, user: session.user };
+    },
+    [persistSession],
+  );
+
   const signIn = useCallback(
     async (values: LoginValues): Promise<SignInResult> => {
       const result = await loginApi(values);
@@ -91,14 +104,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, message: result.message, code: result.code };
       }
 
-      if (!isAdmin(result.session.user)) {
-        return { ok: false, message: NOT_ADMIN_MESSAGE, code: "not_admin" };
+      if (result.mfaRequired) {
+        return { ok: "mfa", mfaToken: result.mfaToken };
       }
 
-      persistSession(result.session);
-      return { ok: true, user: result.session.user };
+      return acceptSession(result.session);
     },
-    [persistSession],
+    [acceptSession],
+  );
+
+  const completeTotpSignIn = useCallback(
+    async (mfaToken: string, code: string): Promise<SignInResult> => {
+      const result = await loginTotpApi(mfaToken, code);
+      if (!result.ok) {
+        return { ok: false, message: result.message };
+      }
+      return acceptSession(result.data);
+    },
+    [acceptSession],
   );
 
   const logout = useCallback(() => {
@@ -113,9 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: isAdmin(user),
       isLoading,
       signIn,
+      completeTotpSignIn,
       logout,
     }),
-    [user, accessToken, isLoading, signIn, logout],
+    [user, accessToken, isLoading, signIn, completeTotpSignIn, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
