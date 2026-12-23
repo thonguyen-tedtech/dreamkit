@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import { useAuth } from "@/components/auth/auth-context";
 import { ImageUploadButton } from "@/components/admin/image-upload-button";
+import { ColorPicker } from "@/components/admin/color-picker";
+import { Modal } from "@dreamkit/shared/components/ui/modal";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { useToast } from "@dreamkit/shared/components/ui/toast-context";
@@ -81,6 +83,7 @@ export function ProductManager() {
   const [draft, setDraft] = useState<Product>(EMPTY_PRODUCT);
   const [originalId, setOriginalId] = useState<string | undefined>();
   const [errors, setErrors] = useState<ProductFieldErrors>({});
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newImageUrl, setNewImageUrl] = useState("");
   const [newCollectionImageUrl, setNewCollectionImageUrl] = useState("");
@@ -98,12 +101,30 @@ export function ProductManager() {
     setDraft(EMPTY_PRODUCT);
     setOriginalId(undefined);
     setErrors({});
+    setNewImageUrl("");
+    setNewCollectionImageUrl("");
+    setIsFormOpen(true);
   }
 
   function startEdit(product: Product) {
     setDraft(product);
     setOriginalId(product.id);
     setErrors({});
+    setNewImageUrl("");
+    setNewCollectionImageUrl("");
+    setIsFormOpen(true);
+  }
+
+  const closeForm = useCallback(() => {
+    if (!isSubmitting) {
+      setIsFormOpen(false);
+    }
+  }, [isSubmitting]);
+
+  /** Product colours, plus `current` if an image still uses a removed one. */
+  function colorChoices(current?: ColorKey): ColorKey[] {
+    const choices = COLOR_OPTIONS.filter((color) => draft.colors.includes(color));
+    return current && !choices.includes(current) ? [...choices, current] : choices;
   }
 
   function updateDraft<K extends keyof Product>(field: K, value: Product[K]) {
@@ -199,7 +220,12 @@ export function ProductManager() {
       const colors = hasColor
         ? current.colors.filter((entry) => entry !== color)
         : [...current.colors, color];
-      return { ...current, colors };
+      // Keep the primary colour one of the product's colours.
+      const primaryColor =
+        colors.length === 0 || colors.includes(current.primaryColor)
+          ? current.primaryColor
+          : colors[0];
+      return { ...current, colors, primaryColor };
     });
   }
 
@@ -230,7 +256,7 @@ export function ProductManager() {
 
     await refreshProducts();
     showToast(isEditing ? "Đã cập nhật sản phẩm." : "Đã thêm sản phẩm mới.", "success");
-    startCreate();
+    setIsFormOpen(false);
   }
 
   async function handleDelete(product: Product) {
@@ -255,7 +281,7 @@ export function ProductManager() {
     await refreshProducts();
     showToast("Đã xoá sản phẩm.", "success");
     if (originalId === product.id) {
-      startCreate();
+      setIsFormOpen(false);
     }
   }
 
@@ -293,8 +319,8 @@ export function ProductManager() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="outline" onClick={startCreate}>
-            Thêm mới
+          <Button type="button" onClick={startCreate}>
+            Thêm sản phẩm
           </Button>
           <Button type="button" variant="ghost" onClick={() => void refreshProducts()}>
             Tải lại
@@ -302,8 +328,7 @@ export function ProductManager() {
         </div>
       </div>
 
-      <div className="grid gap-8 xl:grid-cols-[1.5fr_0.5fr]">
-        <section className="overflow-hidden rounded-card border border-border">
+      <section className="overflow-hidden rounded-card border border-border">
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
               <thead className="border-b border-border bg-surface text-xs uppercase tracking-label text-muted">
@@ -394,14 +419,26 @@ export function ProductManager() {
               </tbody>
             </table>
           </div>
-        </section>
+      </section>
 
-        <section className="rounded-card border border-border bg-surface p-6">
-          <h2 className="font-display text-xl text-foreground">
-            {isEditing ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm"}
-          </h2>
-
-          <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+      <Modal
+        isOpen={isFormOpen}
+        onClose={closeForm}
+        size="lg"
+        title={isEditing ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm"}
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={closeForm} disabled={isSubmitting}>
+              Huỷ
+            </Button>
+            <Button type="submit" form="product-form" disabled={isSubmitting}>
+              {isSubmitting ? <Spinner /> : null}
+              {isEditing ? "Lưu thay đổi" : "Thêm sản phẩm"}
+            </Button>
+          </>
+        }
+      >
+        <form id="product-form" onSubmit={handleSubmit} className="flex flex-col gap-5">
             <Field label="Tên sản phẩm" error={errors.name}>
               <input
                 value={draft.name}
@@ -468,7 +505,28 @@ export function ProductManager() {
                 className={INPUT_CLASS}
               />
             </Field>
-            <Field label="Hình ảnh sản phẩm" error={errors.images}>
+            <Field label="Màu sắc" error={errors.colors} group>
+              <ColorPicker
+                label="Màu sắc"
+                multiple
+                options={COLOR_OPTIONS}
+                value={draft.colors}
+                onChange={toggleColor}
+              />
+            </Field>
+            <Field label="Màu chính" error={errors.primaryColor} group>
+              {draft.colors.length > 0 ? (
+                <ColorPicker
+                  label="Màu chính"
+                  options={colorChoices(draft.primaryColor)}
+                  value={draft.primaryColor}
+                  onChange={(color) => updateDraft("primaryColor", color)}
+                />
+              ) : (
+                <p className="text-sm text-muted">Chọn màu sắc trước.</p>
+              )}
+            </Field>
+            <Field label="Hình ảnh sản phẩm" error={errors.images} group>
               <div className="flex flex-col gap-3">
                 {(draft.images ?? []).map((entry, index) => (
                   <div
@@ -484,19 +542,14 @@ export function ProductManager() {
                         className="object-cover"
                       />
                     </div>
-                    <select
+                    <ColorPicker
+                      label="Màu của ảnh"
+                      size="sm"
+                      options={colorChoices(entry.color)}
                       value={entry.color}
-                      onChange={(event) =>
-                        updateImageColor(index, event.target.value as ColorKey)
-                      }
-                      className={cn(INPUT_CLASS, "flex-1")}
-                    >
-                      {COLOR_OPTIONS.map((color) => (
-                        <option key={color} value={color}>
-                          {COLOR_META[color].label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(color) => updateImageColor(index, color)}
+                      className="flex-1"
+                    />
                     {index === 0 ? (
                       <span className="shrink-0 text-xs uppercase tracking-label text-muted">
                         Ảnh bìa
@@ -531,13 +584,13 @@ export function ProductManager() {
                     </button>
                   </div>
                 ))}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <input
                     type="url"
                     placeholder="Dán URL ảnh, hoặc tải ảnh lên →"
                     value={newImageUrl}
                     onChange={(event) => setNewImageUrl(event.target.value)}
-                    className={INPUT_CLASS}
+                    className={cn(INPUT_CLASS, "min-w-48 flex-1")}
                   />
                   <Button type="button" variant="outline" onClick={handleAddImage}>
                     Thêm
@@ -546,7 +599,7 @@ export function ProductManager() {
                 </div>
               </div>
             </Field>
-            <Field label="Ảnh bộ sưu tập" error={errors.collectionImages}>
+            <Field label="Ảnh bộ sưu tập" error={errors.collectionImages} group>
               <div className="flex flex-col gap-3">
                 {(draft.collectionImages ?? []).map((entry, index) => (
                   <div
@@ -562,19 +615,14 @@ export function ProductManager() {
                         className="object-cover"
                       />
                     </div>
-                    <select
+                    <ColorPicker
+                      label="Màu của ảnh"
+                      size="sm"
+                      options={colorChoices(entry.color)}
                       value={entry.color}
-                      onChange={(event) =>
-                        updateCollectionImageColor(index, event.target.value as ColorKey)
-                      }
-                      className={cn(INPUT_CLASS, "flex-1")}
-                    >
-                      {COLOR_OPTIONS.map((color) => (
-                        <option key={color} value={color}>
-                          {COLOR_META[color].label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(color) => updateCollectionImageColor(index, color)}
+                      className="flex-1"
+                    />
                     <button
                       type="button"
                       onClick={() => removeCollectionImage(index)}
@@ -584,57 +632,19 @@ export function ProductManager() {
                     </button>
                   </div>
                 ))}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <input
                     type="url"
                     placeholder="Dán URL ảnh, hoặc tải ảnh lên →"
                     value={newCollectionImageUrl}
                     onChange={(event) => setNewCollectionImageUrl(event.target.value)}
-                    className={INPUT_CLASS}
+                    className={cn(INPUT_CLASS, "min-w-48 flex-1")}
                   />
                   <Button type="button" variant="outline" onClick={handleAddCollectionImage}>
                     Thêm
                   </Button>
                   <ImageUploadButton onUploaded={appendCollectionImage} />
                 </div>
-              </div>
-            </Field>
-            <Field label="Màu chính" error={errors.primaryColor}>
-              <select
-                value={draft.primaryColor}
-                onChange={(event) =>
-                  updateDraft("primaryColor", event.target.value as ColorKey)
-                }
-                className={INPUT_CLASS}
-              >
-                {COLOR_OPTIONS.map((color) => (
-                  <option key={color} value={color}>
-                    {COLOR_META[color].label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Màu sắc" error={errors.colors}>
-              <div className="flex flex-wrap gap-2">
-                {COLOR_OPTIONS.map((color) => {
-                  const active = draft.colors.includes(color);
-                  return (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleColor(color)}
-                      className={cn(
-                        "rounded-card border px-3 py-1.5 text-xs hover:cursor-pointer",
-                        active
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-border text-muted",
-                      )}
-                    >
-                      {COLOR_META[color].label}
-                    </button>
-                  );
-                })}
               </div>
             </Field>
             <Field label="Loại" error={errors.type}>
@@ -661,13 +671,8 @@ export function ProductManager() {
               />
               Đánh dấu là sản phẩm mới
             </label>
-            <Button type="submit" disabled={isSubmitting} className="mt-2">
-              {isSubmitting ? <Spinner /> : null}
-              {isEditing ? "Cập nhật sản phẩm" : "Thêm sản phẩm"}
-            </Button>
           </form>
-        </section>
-      </div>
+      </Modal>
     </div>
   );
 }
@@ -675,22 +680,30 @@ export function ProductManager() {
 const INPUT_CLASS =
   "h-11 w-full rounded-card border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-foreground disabled:opacity-50";
 
+/**
+ * Labelled form row. Use `group` for rows holding several buttons (colour
+ * pickers, image lists): a wrapping <label> would forward clicks on its text
+ * to the first button inside.
+ */
 function Field({
   label,
   error,
+  group = false,
   children,
 }: {
   label: string;
   error?: string;
+  group?: boolean;
   children: React.ReactNode;
 }) {
+  const Wrapper = group ? "div" : "label";
   return (
-    <label className="flex flex-col gap-2">
+    <Wrapper className="flex flex-col gap-2">
       <span className="text-xs font-medium uppercase tracking-label text-muted">
         {label}
       </span>
       {children}
       {error ? <span className="text-xs text-red-600">{error}</span> : null}
-    </label>
+    </Wrapper>
   );
 }

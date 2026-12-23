@@ -15,8 +15,13 @@ interface ModalProps {
   title: string;
   description?: string;
   children: ReactNode;
+  /** Pinned below the scrolling body, e.g. form actions (use `form="<id>"` on submit buttons). */
+  footer?: ReactNode;
+  size?: "md" | "lg";
   className?: string;
 }
+
+const SIZE_CLASS = { md: "max-w-md", lg: "max-w-3xl" } as const;
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input:not([disabled]), select, [tabindex]:not([tabindex="-1"])';
@@ -35,6 +40,8 @@ export function Modal({
   title,
   description,
   children,
+  footer,
+  size = "md",
   className,
 }: ModalProps) {
   const titleId = useId();
@@ -111,7 +118,8 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          "relative z-10 w-full max-w-md animate-pop-in rounded-card border border-border bg-background p-8 shadow-2xl",
+          "relative z-10 flex max-h-[calc(100dvh-2rem)] w-full animate-pop-in flex-col overflow-hidden rounded-card border border-border bg-background shadow-2xl",
+          SIZE_CLASS[size],
           className,
         )}
       >
@@ -119,7 +127,7 @@ export function Modal({
           type="button"
           onClick={onClose}
           aria-label="Đóng"
-          className="absolute right-5 top-5 text-muted transition-colors hover:cursor-pointer hover:text-foreground"
+          className="absolute right-5 top-5 z-10 text-muted transition-colors hover:cursor-pointer hover:text-foreground"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
@@ -131,16 +139,26 @@ export function Modal({
           </svg>
         </button>
 
-        <h2 id={titleId} className="font-display text-2xl text-foreground">
-          {title}
-        </h2>
-        {description ? (
-          <p id={descriptionId} className="mt-2 text-sm text-muted">
-            {description}
-          </p>
-        ) : null}
+        <div className="shrink-0 px-6 pr-14 pt-6 sm:px-8 sm:pt-8">
+          <h2 id={titleId} className="font-display text-2xl text-foreground">
+            {title}
+          </h2>
+          {description ? (
+            <p id={descriptionId} className="mt-2 text-sm text-muted">
+              {description}
+            </p>
+          ) : null}
+        </div>
 
-        <div className="mt-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-6 sm:px-8 sm:pb-8">
+          {children}
+        </div>
+
+        {footer ? (
+          <div className="flex shrink-0 justify-end gap-3 border-t border-border bg-surface px-6 py-4 sm:px-8">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body,

@@ -57,7 +57,7 @@ export function AdminShell({ children }: AdminShellProps) {
           <aside className="h-fit rounded-card border border-border bg-surface p-4">
             <AdminNav />
           </aside>
-          <main>{children}</main>
+          <main className="min-w-0">{children}</main>
         </Container>
       </div>
     </AdminGuard>

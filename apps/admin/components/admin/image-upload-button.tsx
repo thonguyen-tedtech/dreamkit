@@ -73,7 +73,7 @@ export function ImageUploadButton({ onUploaded, className }: ImageUploadButtonPr
         disabled={isUploading}
         onClick={() => inputRef.current?.click()}
         className={cn(
-          "inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-4 text-xs font-medium uppercase tracking-label text-background transition-opacity hover:cursor-pointer hover:opacity-85 disabled:cursor-wait disabled:opacity-60",
+          "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-4 text-xs font-medium uppercase tracking-label text-background transition-opacity hover:cursor-pointer hover:opacity-85 disabled:cursor-wait disabled:opacity-60",
           className,
         )}
       >
