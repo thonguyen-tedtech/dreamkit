@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { formatPrice } from "@dreamkit/shared/lib/products";
+import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUSES,
@@ -23,6 +24,17 @@ import { OrderCreateForm } from "./order-create-form";
 
 /** Statuses where a shipping/tracking code is captured before the change is applied. */
 const STATUSES_REQUIRING_TRACKING: readonly OrderStatus[] = ["shipping", "delivered"];
+
+/** Badge colour per order status, light tints that read on the cream cards. */
+const STATUS_BADGE_CLASS: Readonly<Record<OrderStatus, string>> = {
+  pending: "bg-amber-100 text-amber-800",
+  confirmed: "bg-sky-100 text-sky-800",
+  in_production: "bg-violet-100 text-violet-800",
+  printing: "bg-indigo-100 text-indigo-800",
+  shipping: "bg-blue-100 text-blue-800",
+  delivered: "bg-emerald-100 text-emerald-800",
+  cancelled: "bg-stone-200 text-stone-700",
+};
 
 const SECTION_TITLE_CLASS = "text-xs font-medium uppercase tracking-label text-muted";
 
@@ -335,47 +347,28 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
             {new Date(order.createdAt).toLocaleString("vi-VN")}
           </p>
           <h2 className="mt-1 font-display text-2xl text-foreground">{order.hash}</h2>
-          <p className="mt-2 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs">
-            <span className="rounded-full border border-border px-2 py-0.5 text-muted">
-              {PAYMENT_METHOD_LABELS[order.paymentMethod]}
+          <p className="mt-2 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs font-medium">
+            <span className={`rounded-full px-2.5 py-0.5 ${STATUS_BADGE_CLASS[order.status]}`}>
+              {ORDER_STATUS_LABELS[order.status]}
             </span>
             <span
-              className={`rounded-full px-2 py-0.5 font-medium ${
-                order.isPaid
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-amber-100 text-amber-700"
+              className={`rounded-full px-2.5 py-0.5 ${
+                order.isPaid ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
               }`}
             >
               {order.isPaid ? "Đã thanh toán" : "Chưa thanh toán"}
             </span>
-            <button
-              type="button"
-              onClick={() => void togglePaid()}
-              disabled={isMarkingPaid}
-              className={
-                order.isPaid
-                  ? "text-muted underline-offset-4 hover:cursor-pointer hover:text-foreground hover:underline disabled:opacity-50"
-                  : "rounded-full bg-foreground px-2.5 py-0.5 font-medium text-background hover:cursor-pointer hover:opacity-85 disabled:opacity-50"
-              }
-            >
-              {order.isPaid ? "Huỷ xác nhận" : "Xác nhận đã nhận tiền"}
-            </button>
-            {hasPreOrderLine ? (
-              <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-foreground">
-                Có đặt trước
-              </span>
-            ) : null}
-            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-foreground">
-              {ORDER_TYPE_LABELS[order.orderType]}
-            </span>
-            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-foreground">
-              {PRODUCT_DESIGN_MODE_LABELS[order.productDesignMode]}
-            </span>
-            {order.trackingNumber ? (
-              <span className="rounded-full border border-border px-2 py-0.5 text-muted">
-                Vận đơn: {order.trackingNumber}
-              </span>
-            ) : null}
+          </p>
+          <p className="mt-2 text-xs text-muted">
+            {[
+              PAYMENT_METHOD_LABELS[order.paymentMethod],
+              ORDER_TYPE_LABELS[order.orderType],
+              PRODUCT_DESIGN_MODE_LABELS[order.productDesignMode],
+              hasPreOrderLine ? "Có đặt trước" : null,
+              order.trackingNumber ? `Vận đơn: ${order.trackingNumber}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
           {order.customDesignImages && order.customDesignImages.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-2">
@@ -392,7 +385,7 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
           ) : null}
         </div>
 
-        <div className="flex flex-col items-end gap-3">
+        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
           <span className="font-display text-2xl text-foreground">
             {formatPrice(order.total)}
           </span>
@@ -415,6 +408,27 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
               </option>
             ))}
           </select>
+
+          {order.isPaid ? (
+            <button
+              type="button"
+              onClick={() => void togglePaid()}
+              disabled={isMarkingPaid}
+              className="text-xs text-muted underline-offset-4 hover:cursor-pointer hover:text-foreground hover:underline disabled:opacity-50"
+            >
+              Huỷ xác nhận thanh toán
+            </button>
+          ) : order.status !== "cancelled" ? (
+            <button
+              type="button"
+              onClick={() => void togglePaid()}
+              disabled={isMarkingPaid}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-card bg-forest px-4 text-xs font-medium uppercase tracking-[0.1em] text-accent-foreground transition-opacity hover:cursor-pointer hover:opacity-90 disabled:opacity-50"
+            >
+              {isMarkingPaid ? <Spinner className="size-3" /> : null}
+              Xác nhận đã nhận tiền
+            </button>
+          ) : null}
 
           {pendingStatus ? (
             <div className="flex items-center gap-2">
