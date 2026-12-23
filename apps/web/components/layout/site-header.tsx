@@ -42,7 +42,14 @@ export function SiteHeader() {
         Ưu đãi cho đội từ 5 bộ
       </p>
 
-      <Container className="pt-3">
+      <div className="relative">
+        {/* Frosted strip behind the floating navbar so scrolled content
+            doesn't show through the gap around it; fades out at the bottom. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -bottom-6 -z-10 bg-background/75 backdrop-blur-md [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+        />
+      <Container className="pt-3 pb-1">
         <div className="rounded-panel bg-forest text-accent-foreground shadow-float ring-1 ring-white/5">
           <div className="flex h-16 items-center justify-between gap-6 px-4 sm:px-6 lg:h-[4.5rem]">
             <Link href="/" className="flex shrink-0 items-center" aria-label="Dreamkit — Trang chủ">
@@ -161,6 +168,7 @@ export function SiteHeader() {
           </nav>
         </div>
       </Container>
+      </div>
     </header>
   );
 }
