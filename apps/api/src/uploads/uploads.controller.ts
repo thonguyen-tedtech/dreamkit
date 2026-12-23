@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
-import { extname } from 'path';
 import {
   BadRequestException,
   Controller,
@@ -30,6 +29,7 @@ import { UploadImageResponseDto } from './dto/upload-image-response.dto';
 import { S3UploadService } from './s3-upload.service';
 import {
   ALLOWED_IMAGE_MIME_TYPES,
+  IMAGE_EXTENSIONS,
   MAX_IMAGE_FILE_SIZE_BYTES,
 } from './upload.constants';
 
@@ -89,7 +89,12 @@ export class UploadsController {
           callback(null, uploadsDir);
         },
         filename: (_req, file, callback) => {
-          callback(null, `${randomUUID()}${extname(file.originalname)}`);
+          // Extension from the checked MIME type, never the client's file
+          // name: "x.html" sent as image/png must not be served as HTML.
+          callback(
+            null,
+            `${randomUUID()}${IMAGE_EXTENSIONS[file.mimetype] ?? '.bin'}`,
+          );
         },
       }),
       limits: { fileSize: MAX_IMAGE_FILE_SIZE_BYTES },
