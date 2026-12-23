@@ -53,7 +53,8 @@ export async function apiFetch<T>(
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       headers: {
-        "Content-Type": "application/json",
+        // FormData needs the browser-generated multipart boundary header.
+        ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         ...init?.headers,
       },
     });

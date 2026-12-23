@@ -57,12 +57,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       UPLOADS_DIR: /app/public/uploads
-      # The upload service needs these to boot; real values go in .env.
-      AWS_REGION: ${AWS_REGION:-ap-southeast-1}
-      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-dreamkit-local}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-placeholder}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-placeholder}
-      AWS_S3_PUBLIC_URL: ${AWS_S3_PUBLIC_URL:-http://localhost:18000/uploads}
+      # Cloudflare R2 for product images; uploads answer 503 until set in .env.
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_BUCKET: ${R2_BUCKET:-dreamkit-products}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
     ports:
       - "${API_PORT:-8000}:18000"
     volumes:

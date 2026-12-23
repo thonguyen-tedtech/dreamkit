@@ -58,6 +58,32 @@ pnpm dev:admin   # http://localhost:13001
 # or all three at once: pnpm dev
 ```
 
+## Product images (Cloudflare R2)
+
+Admins upload product photos from the product form ("Tải ảnh lên"). The API
+resizes each image to at most 1920px, re-encodes it as WebP, stores it in an R2
+bucket and saves the public URL on the product. Browsers never talk to R2
+directly, so the bucket needs no CORS rules.
+
+1. Cloudflare dashboard → **R2** → create a bucket (e.g. `dreamkit-products`).
+2. Bucket → **Settings** → **Public access**: connect a custom domain
+   (recommended, e.g. `images.dreamkit.vn`) or enable the `r2.dev` URL.
+3. R2 → **Manage API tokens** → create a token with **Object Read & Write**
+   on that bucket. Copy the access key ID and secret.
+4. Set these in `.env` (Docker) or `apps/api/.env` (local), then restart the API:
+
+   ```bash
+   R2_ACCOUNT_ID=<account id from the R2 overview page>
+   R2_BUCKET=dreamkit-products
+   R2_ACCESS_KEY_ID=...
+   R2_SECRET_ACCESS_KEY=...
+   R2_PUBLIC_URL=https://images.dreamkit.vn   # or https://pub-xxxx.r2.dev
+   ```
+
+The API logs `Image uploads go to R2 bucket "..."` on boot. Without
+`R2_ACCOUNT_ID` it still starts, and uploads return 503. If any other R2
+variable is missing, the API refuses to start.
+
 ## Common tasks
 
 ```bash

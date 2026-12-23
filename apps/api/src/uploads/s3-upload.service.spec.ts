@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
@@ -22,12 +23,20 @@ jest.mock('@aws-sdk/client-s3', () => {
 });
 
 describe('S3UploadService', () => {
-  const baseConfig: Record<string, string> = {
+  const awsConfig: Record<string, string> = {
     AWS_REGION: 'ap-southeast-1',
     AWS_S3_BUCKET: 'dreamkit-assets',
     AWS_ACCESS_KEY_ID: 'test-key',
     AWS_SECRET_ACCESS_KEY: 'test-secret',
     AWS_S3_PUBLIC_URL: '',
+  };
+
+  const r2Config: Record<string, string> = {
+    R2_ACCOUNT_ID: 'acc123',
+    R2_BUCKET: 'dreamkit-products',
+    R2_ACCESS_KEY_ID: 'r2-key',
+    R2_SECRET_ACCESS_KEY: 'r2-secret',
+    R2_PUBLIC_URL: 'https://images.dreamkit.vn/',
   };
 
   const buildFile = async (): Promise<Express.Multer.File> => {
@@ -46,18 +55,10 @@ describe('S3UploadService', () => {
   };
 
   const createService = async (
-    overrides: Record<string, string> = {},
+    config: Record<string, string>,
   ): Promise<S3UploadService> => {
-    const config = { ...baseConfig, ...overrides };
     const mockConfigService = {
       get: jest.fn((key: string) => config[key]),
-      getOrThrow: jest.fn((key: string) => {
-        const value = config[key];
-        if (value === undefined) {
-          throw new Error(`Missing config "${key}"`);
-        }
-        return value;
-      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -75,54 +76,118 @@ describe('S3UploadService', () => {
     (S3Client as unknown as jest.Mock).mockClear();
   });
 
-  it('constructs an S3Client with region and static credentials', async () => {
-    await createService();
+  describe('Cloudflare R2', () => {
+    it('points the S3 client at the account R2 endpoint with region auto', async () => {
+      await createService(r2Config);
 
-    expect(S3Client).toHaveBeenCalledWith({
-      region: 'ap-southeast-1',
-      credentials: {
-        accessKeyId: 'test-key',
-        secretAccessKey: 'test-secret',
-      },
+      expect(S3Client).toHaveBeenCalledWith({
+        region: 'auto',
+        endpoint: 'https://acc123.r2.cloudflarestorage.com',
+        credentials: { accessKeyId: 'r2-key', secretAccessKey: 'r2-secret' },
+      });
+    });
+
+    it('honours an explicit R2_ENDPOINT (e.g. EU jurisdiction)', async () => {
+      await createService({
+        ...r2Config,
+        R2_ENDPOINT: 'https://acc123.eu.r2.cloudflarestorage.com',
+      });
+
+      expect(S3Client).toHaveBeenCalledWith(
+        expect.objectContaining({
+          endpoint: 'https://acc123.eu.r2.cloudflarestorage.com',
+        }),
+      );
+    });
+
+    it('takes precedence over AWS settings', async () => {
+      await createService({ ...awsConfig, ...r2Config });
+
+      expect(S3Client).toHaveBeenCalledWith(
+        expect.objectContaining({ region: 'auto' }),
+      );
+    });
+
+    it('uploads webp to the R2 bucket and returns the public URL', async () => {
+      const service = await createService(r2Config);
+
+      const result = await service.uploadImage(await buildFile());
+
+      const [command] = mockSend.mock.calls[0];
+      expect(command.input.Bucket).toBe('dreamkit-products');
+      expect(command.input.ContentType).toBe('image/webp');
+      expect(command.input.Key).toMatch(/^uploads\/.+\.webp$/);
+      expect(result.url).toBe(`https://images.dreamkit.vn/${result.key}`);
+    });
+
+    it.each([
+      'R2_BUCKET',
+      'R2_ACCESS_KEY_ID',
+      'R2_SECRET_ACCESS_KEY',
+      'R2_PUBLIC_URL',
+    ])('fails fast when %s is missing', async (key) => {
+      await expect(createService({ ...r2Config, [key]: '' })).rejects.toThrow(
+        key,
+      );
     });
   });
 
-  it('omits credentials and falls back to the default provider chain when unset', async () => {
-    await createService({
-      AWS_ACCESS_KEY_ID: '',
-      AWS_SECRET_ACCESS_KEY: '',
+  describe('AWS S3 (legacy)', () => {
+    it('constructs an S3Client with region and static credentials', async () => {
+      await createService(awsConfig);
+
+      expect(S3Client).toHaveBeenCalledWith({
+        region: 'ap-southeast-1',
+        credentials: {
+          accessKeyId: 'test-key',
+          secretAccessKey: 'test-secret',
+        },
+      });
     });
 
-    expect(S3Client).toHaveBeenCalledWith({ region: 'ap-southeast-1' });
+    it('omits credentials and falls back to the default provider chain when unset', async () => {
+      await createService({
+        ...awsConfig,
+        AWS_ACCESS_KEY_ID: '',
+        AWS_SECRET_ACCESS_KEY: '',
+      });
+
+      expect(S3Client).toHaveBeenCalledWith({ region: 'ap-southeast-1' });
+    });
+
+    it('optimizes the image to webp and uploads it to S3', async () => {
+      const service = await createService(awsConfig);
+
+      const result = await service.uploadImage(await buildFile());
+
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      const [command] = mockSend.mock.calls[0];
+      expect(command.input.Bucket).toBe('dreamkit-assets');
+      expect(Buffer.isBuffer(command.input.Body)).toBe(true);
+      expect(result.key).toBe(command.input.Key);
+      expect(result.url).toBe(
+        `https://dreamkit-assets.s3.ap-southeast-1.amazonaws.com/${result.key}`,
+      );
+    });
+
+    it('builds the public URL from AWS_S3_PUBLIC_URL when configured', async () => {
+      const service = await createService({
+        ...awsConfig,
+        AWS_S3_PUBLIC_URL: 'https://cdn.example.com/',
+      });
+
+      const result = await service.uploadImage(await buildFile());
+
+      expect(result.url).toBe(`https://cdn.example.com/${result.key}`);
+    });
   });
 
-  it('optimizes the image to webp and uploads it to S3', async () => {
-    const service = await createService();
-    const file = await buildFile();
+  it('boots without storage and rejects uploads with 503', async () => {
+    const service = await createService({});
 
-    const result = await service.uploadImage(file);
-
-    expect(mockSend).toHaveBeenCalledTimes(1);
-    const [command] = mockSend.mock.calls[0];
-    expect(command.input.Bucket).toBe('dreamkit-assets');
-    expect(command.input.ContentType).toBe('image/webp');
-    expect(command.input.Key).toMatch(/^uploads\/.+\.webp$/);
-    expect(Buffer.isBuffer(command.input.Body)).toBe(true);
-
-    expect(result.key).toBe(command.input.Key);
-    expect(result.url).toBe(
-      `https://dreamkit-assets.s3.ap-southeast-1.amazonaws.com/${result.key}`,
+    expect(S3Client).not.toHaveBeenCalled();
+    await expect(service.uploadImage(await buildFile())).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
     );
-  });
-
-  it('builds the public URL from AWS_S3_PUBLIC_URL when configured', async () => {
-    const service = await createService({
-      AWS_S3_PUBLIC_URL: 'https://cdn.example.com/',
-    });
-    const file = await buildFile();
-
-    const result = await service.uploadImage(file);
-
-    expect(result.url).toBe(`https://cdn.example.com/${result.key}`);
   });
 });

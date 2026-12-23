@@ -1,0 +1,66 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_UPLOAD_BYTES, uploadImageApi, validateImageFile } from "./uploads-api";
+
+function file(type = "image/png", size = 10): File {
+  return new File([new Uint8Array(size)], "a.png", { type });
+}
+
+describe("validateImageFile", () => {
+  it("accepts supported images under the limit", () => {
+    expect(validateImageFile(file())).toBeNull();
+  });
+
+  it("rejects unsupported types and oversized files", () => {
+    expect(validateImageFile(file("application/pdf"))).toMatch(/JPG/);
+    expect(validateImageFile(file("image/png", MAX_UPLOAD_BYTES + 1))).toMatch(/5MB/);
+  });
+});
+
+describe("uploadImageApi", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("posts multipart form data without forcing a JSON content type", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ key: "uploads/x.webp", url: "https://img.example/uploads/x.webp" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await uploadImageApi("token", file());
+
+    expect(result).toEqual({ ok: true, key: "uploads/x.webp", url: "https://img.example/uploads/x.webp" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/uploads/image");
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(init.headers).toEqual({ Authorization: "Bearer token" });
+  });
+
+  it("surfaces the API error message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        statusText: "Service Unavailable",
+        json: async () => ({ message: "Image storage is not configured on the server." }),
+      }),
+    );
+
+    expect(await uploadImageApi("token", file())).toEqual({
+      ok: false,
+      status: 503,
+      message: "Image storage is not configured on the server.",
+    });
+  });
+
+  it("does not call the API for invalid files", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await uploadImageApi("token", file("text/plain"));
+
+    expect(result.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

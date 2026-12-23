@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { useAuth } from "@/components/auth/auth-context";
+import { ImageUploadButton } from "@/components/admin/image-upload-button";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { useToast } from "@dreamkit/shared/components/ui/toast-context";
@@ -115,11 +116,15 @@ export function ProductManager() {
       return;
     }
 
+    appendImage(url);
+    setNewImageUrl("");
+  }
+
+  function appendImage(url: string) {
     setDraft((current) => {
       const images = [...(current.images ?? []), { url, color: current.primaryColor }];
       return { ...current, images, image: images[0].url };
     });
-    setNewImageUrl("");
   }
 
   function updateImageColor(index: number, color: ColorKey) {
@@ -158,6 +163,11 @@ export function ProductManager() {
       return;
     }
 
+    appendCollectionImage(url);
+    setNewCollectionImageUrl("");
+  }
+
+  function appendCollectionImage(url: string) {
     setDraft((current) => ({
       ...current,
       collectionImages: [
@@ -165,7 +175,6 @@ export function ProductManager() {
         { url, color: current.primaryColor },
       ],
     }));
-    setNewCollectionImageUrl("");
   }
 
   function updateCollectionImageColor(index: number, color: ColorKey) {
@@ -525,7 +534,7 @@ export function ProductManager() {
                 <div className="flex gap-2">
                   <input
                     type="url"
-                    placeholder="https://example.com/anh.jpg"
+                    placeholder="Dán URL ảnh, hoặc tải ảnh lên →"
                     value={newImageUrl}
                     onChange={(event) => setNewImageUrl(event.target.value)}
                     className={INPUT_CLASS}
@@ -533,6 +542,7 @@ export function ProductManager() {
                   <Button type="button" variant="outline" onClick={handleAddImage}>
                     Thêm
                   </Button>
+                  <ImageUploadButton onUploaded={appendImage} />
                 </div>
               </div>
             </Field>
@@ -577,7 +587,7 @@ export function ProductManager() {
                 <div className="flex gap-2">
                   <input
                     type="url"
-                    placeholder="https://example.com/anh.jpg"
+                    placeholder="Dán URL ảnh, hoặc tải ảnh lên →"
                     value={newCollectionImageUrl}
                     onChange={(event) => setNewCollectionImageUrl(event.target.value)}
                     className={INPUT_CLASS}
@@ -585,6 +595,7 @@ export function ProductManager() {
                   <Button type="button" variant="outline" onClick={handleAddCollectionImage}>
                     Thêm
                   </Button>
+                  <ImageUploadButton onUploaded={appendCollectionImage} />
                 </div>
               </div>
             </Field>

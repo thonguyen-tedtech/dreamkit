@@ -58,7 +58,7 @@ export class UploadsController {
   @ApiOperation({
     summary: 'Upload an image (admin)',
     description:
-      'Optimizes the image (resize + WebP re-encode) and stores it in S3.',
+      'Optimizes the image (resize + WebP re-encode) and stores it in Cloudflare R2 (or S3). Returns 503 when no storage is configured.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody(UPLOAD_BODY_SCHEMA)
@@ -110,7 +110,7 @@ export class UploadsController {
   @ApiOperation({
     summary: 'Upload an image to the local disk on this instance (admin)',
     description:
-      "Saves the file under UPLOADS_DIR on the server's filesystem (e.g. an EC2 instance), served back from UPLOADS_BASE_URL. Use POST /uploads/image for S3 storage instead.",
+      "Saves the file under UPLOADS_DIR on the server's filesystem (e.g. an EC2 instance), served back from UPLOADS_BASE_URL. Use POST /uploads/image for R2 object storage instead.",
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody(UPLOAD_BODY_SCHEMA)

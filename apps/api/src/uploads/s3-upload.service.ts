@@ -1,5 +1,9 @@
 import { randomUUID } from 'crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { SharpConstructor } from 'sharp';
@@ -19,33 +23,46 @@ export interface UploadedImage {
   url: string;
 }
 
+interface StorageTarget {
+  provider: 'r2' | 's3';
+  client: S3Client;
+  bucket: string;
+  publicBaseUrl: string;
+}
+
+/**
+ * Stores optimized images in S3-compatible object storage.
+ *
+ * Cloudflare R2 is used when `R2_ACCOUNT_ID` is set (endpoint
+ * `https://<account>.r2.cloudflarestorage.com`, region `auto`). Otherwise the
+ * legacy `AWS_*` S3 settings apply. With neither configured the API still
+ * boots, and uploads answer 503 until storage is set up.
+ */
 @Injectable()
 export class S3UploadService {
   private readonly logger = new Logger(S3UploadService.name);
-  private readonly client: S3Client;
-  private readonly bucket: string;
-  private readonly publicBaseUrl: string | undefined;
-  private readonly region: string;
+  private readonly target: StorageTarget | null;
 
   constructor(private readonly configService: ConfigService) {
-    this.region = this.configService.getOrThrow<string>('AWS_REGION');
-    this.bucket = this.configService.getOrThrow<string>('AWS_S3_BUCKET');
-    this.publicBaseUrl = this.configService.get<string>('AWS_S3_PUBLIC_URL');
-
-    const accessKeyId = this.configService.get<string>('AWS_ACCESS_KEY_ID');
-    const secretAccessKey = this.configService.get<string>(
-      'AWS_SECRET_ACCESS_KEY',
-    );
-
-    this.client = new S3Client({
-      region: this.region,
-      ...(accessKeyId && secretAccessKey
-        ? { credentials: { accessKeyId, secretAccessKey } }
-        : {}),
-    });
+    this.target = this.resolveTarget();
+    if (this.target) {
+      this.logger.log(
+        `Image uploads go to ${this.target.provider.toUpperCase()} bucket "${this.target.bucket}"`,
+      );
+    } else {
+      this.logger.warn(
+        'Object storage is not configured (set R2_* variables); image uploads are disabled.',
+      );
+    }
   }
 
   async uploadImage(file: Express.Multer.File): Promise<UploadedImage> {
+    if (!this.target) {
+      throw new ServiceUnavailableException(
+        'Image storage is not configured on the server.',
+      );
+    }
+
     const optimized = await createSharp(file.buffer)
       .rotate()
       .resize({
@@ -59,9 +76,9 @@ export class S3UploadService {
 
     const key = `uploads/${randomUUID()}.webp`;
 
-    await this.client.send(
+    await this.target.client.send(
       new PutObjectCommand({
-        Bucket: this.bucket,
+        Bucket: this.target.bucket,
         Key: key,
         Body: optimized,
         ContentType: OPTIMIZED_CONTENT_TYPE,
@@ -69,15 +86,69 @@ export class S3UploadService {
       }),
     );
 
-    this.logger.log(`Uploaded image to s3://${this.bucket}/${key}`);
+    this.logger.log(`Uploaded image ${key} to bucket "${this.target.bucket}"`);
 
-    return { key, url: this.buildPublicUrl(key) };
+    return { key, url: `${this.target.publicBaseUrl}/${key}` };
   }
 
-  private buildPublicUrl(key: string): string {
-    if (this.publicBaseUrl) {
-      return `${this.publicBaseUrl.replace(/\/+$/, '')}/${key}`;
+  private resolveTarget(): StorageTarget | null {
+    const accountId = this.optional('R2_ACCOUNT_ID');
+    if (accountId) {
+      return {
+        provider: 'r2',
+        bucket: this.required('R2_BUCKET'),
+        publicBaseUrl: trimSlashes(this.required('R2_PUBLIC_URL')),
+        client: new S3Client({
+          region: 'auto',
+          endpoint:
+            this.optional('R2_ENDPOINT') ??
+            `https://${accountId}.r2.cloudflarestorage.com`,
+          credentials: {
+            accessKeyId: this.required('R2_ACCESS_KEY_ID'),
+            secretAccessKey: this.required('R2_SECRET_ACCESS_KEY'),
+          },
+        }),
+      };
     }
-    return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+
+    const bucket = this.optional('AWS_S3_BUCKET');
+    if (!bucket) {
+      return null;
+    }
+
+    const region = this.required('AWS_REGION');
+    const accessKeyId = this.optional('AWS_ACCESS_KEY_ID');
+    const secretAccessKey = this.optional('AWS_SECRET_ACCESS_KEY');
+    return {
+      provider: 's3',
+      bucket,
+      publicBaseUrl: trimSlashes(
+        this.optional('AWS_S3_PUBLIC_URL') ??
+          `https://${bucket}.s3.${region}.amazonaws.com`,
+      ),
+      client: new S3Client({
+        region,
+        ...(accessKeyId && secretAccessKey
+          ? { credentials: { accessKeyId, secretAccessKey } }
+          : {}),
+      }),
+    };
   }
+
+  private optional(key: string): string | undefined {
+    const value = this.configService.get<string>(key)?.trim();
+    return value ? value : undefined;
+  }
+
+  private required(key: string): string {
+    const value = this.optional(key);
+    if (!value) {
+      throw new Error(`Missing required storage setting "${key}"`);
+    }
+    return value;
+  }
+}
+
+function trimSlashes(url: string): string {
+  return url.replace(/\/+$/, '');
 }
