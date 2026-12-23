@@ -18,6 +18,8 @@ export interface StoreContextValue {
     status: OrderStatus,
     trackingNumber?: string,
   ) => Promise<void>;
+  /** Admin: record whether the customer has paid (e.g. a bank transfer arrived). */
+  readonly setOrderPaid: (id: string, isPaid: boolean) => Promise<boolean>;
   readonly deleteOrder: (id: string) => Promise<void>;
 }
 

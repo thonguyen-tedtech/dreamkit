@@ -84,6 +84,28 @@ The API logs `Image uploads go to R2 bucket "..."` on boot. Without
 `R2_ACCOUNT_ID` it still starts, and uploads return 503. If any other R2
 variable is missing, the API refuses to start.
 
+## Pre-order payment (VietQR)
+
+Pre-orders must be paid up front by bank transfer. When a customer confirms a
+pre-order, the storefront shows a VietQR code that any Vietnamese banking app
+can scan. The code fills in the account, the exact amount and the order code
+as the transfer content. The same QR stays on the order's tracking page until
+the order is paid. The API forces `paymentMethod: bank` for any order that
+contains a pre-order item.
+
+Set the receiving account in `.env` (Docker) or `apps/api/.env`:
+
+```bash
+BANK_BIN=970436                  # 6-digit NAPAS BIN (Vietcombank 970436, Techcombank 970407, MB 970422, ACB 970416)
+BANK_NAME=Vietcombank
+BANK_ACCOUNT_NUMBER=...
+BANK_ACCOUNT_NAME=CONG TY ...    # as the bank shows it
+```
+
+Until all four are set, pre-orders are refused with 503. Payments are matched
+by hand: when the money arrives, an admin clicks **Xác nhận đã nhận tiền** on
+the order.
+
 ## Common tasks
 
 ```bash

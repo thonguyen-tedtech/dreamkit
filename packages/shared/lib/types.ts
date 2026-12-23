@@ -190,6 +190,18 @@ export interface OrderLine {
   readonly isPreOrder?: boolean;
 }
 
+/** Bank-transfer (VietQR) details for an unpaid bank-transfer order. */
+export interface BankTransferInstructions {
+  readonly bankName: string;
+  readonly accountNumber: string;
+  readonly accountName: string;
+  readonly amount: number;
+  /** Must be used as the transfer content so the payment can be matched. */
+  readonly transferContent: string;
+  /** VietQR payload, rendered as a QR code for banking apps to scan. */
+  readonly qrPayload: string;
+}
+
 export interface Order {
   readonly id: string;
   /** Random tracking reference from the backend; shown to customers as their order reference. */
@@ -213,6 +225,8 @@ export interface Order {
   readonly total: number;
   readonly paymentMethod: PaymentMethod;
   readonly isPaid: boolean;
+  /** Present while a bank-transfer order (e.g. a pre-order) is awaiting payment. */
+  readonly payment?: BankTransferInstructions;
   readonly status: OrderStatus;
   /** Single-person vs. bulk/team order. */
   readonly orderType: OrderType;

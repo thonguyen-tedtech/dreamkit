@@ -82,7 +82,8 @@ interface OrderRowProps {
 }
 
 function OrderRow({ order, onDelete }: OrderRowProps) {
-  const { updateOrderStatus } = useStore();
+  const { updateOrderStatus, setOrderPaid } = useStore();
+  const [isMarkingPaid, setIsMarkingPaid] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<OrderStatus | null>(null);
   const [trackingInput, setTrackingInput] = useState("");
 
@@ -95,6 +96,19 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
       return;
     }
     void updateOrderStatus(order.id, status);
+  }
+
+  async function togglePaid() {
+    const next = !order.isPaid;
+    const message = next
+      ? `Xác nhận đã nhận ${formatPrice(order.total)} cho đơn ${order.hash}?`
+      : `Đánh dấu đơn ${order.hash} là chưa thanh toán?`;
+    if (!window.confirm(message)) {
+      return;
+    }
+    setIsMarkingPaid(true);
+    await setOrderPaid(order.id, next);
+    setIsMarkingPaid(false);
   }
 
   function confirmTracking() {
@@ -131,6 +145,18 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
             >
               {order.isPaid ? "Đã thanh toán" : "Chưa thanh toán"}
             </span>
+            <button
+              type="button"
+              onClick={() => void togglePaid()}
+              disabled={isMarkingPaid}
+              className={
+                order.isPaid
+                  ? "text-muted underline-offset-4 hover:cursor-pointer hover:text-foreground hover:underline disabled:opacity-50"
+                  : "rounded-full bg-foreground px-2.5 py-0.5 font-medium text-background hover:cursor-pointer hover:opacity-85 disabled:opacity-50"
+              }
+            >
+              {order.isPaid ? "Huỷ xác nhận" : "Xác nhận đã nhận tiền"}
+            </button>
             {hasPreOrderLine ? (
               <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-foreground">
                 Có đặt trước

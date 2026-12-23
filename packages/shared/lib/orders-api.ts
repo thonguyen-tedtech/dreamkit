@@ -2,6 +2,7 @@ import { apiFetch } from "./api-client";
 import type { ApiUser } from "./auth-api";
 import { resolveProductImage } from "./products-api";
 import type {
+  BankTransferInstructions,
   Order,
   OrderCustomizationDetail,
   OrderLine,
@@ -40,6 +41,7 @@ export interface ApiOrder {
   readonly discountPercent?: number;
   readonly paymentMethod: string;
   readonly isPaid: boolean;
+  readonly payment?: BankTransferInstructions | null;
   readonly hash: string;
   readonly name?: string;
   readonly phone?: string;
@@ -94,6 +96,7 @@ export function mapApiOrderToOrder(apiOrder: ApiOrder): Order {
     total: apiOrder.totalAmount,
     paymentMethod: apiOrder.paymentMethod as PaymentMethod,
     isPaid: apiOrder.isPaid,
+    payment: apiOrder.payment ?? undefined,
     status: apiOrder.status as OrderStatus,
     orderType: apiOrder.orderType as OrderType,
     productDesignMode: apiOrder.productDesignMode as ProductDesignMode,

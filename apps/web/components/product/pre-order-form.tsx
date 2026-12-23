@@ -10,7 +10,10 @@ import { Modal } from "@dreamkit/shared/components/ui/modal";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { COLOR_META } from "@dreamkit/shared/lib/products";
 import { PRODUCT_SIZES, type ProductSize } from "@dreamkit/shared/lib/product-sizes";
-import type { ColorKey, Product } from "@dreamkit/shared/lib/types";
+import type { ColorKey, Order, Product } from "@dreamkit/shared/lib/types";
+import { formatPrice } from "@dreamkit/shared/lib/products";
+import Link from "next/link";
+import { BankTransferPanel } from "@/components/payment/bank-transfer-panel";
 import { cn } from "@dreamkit/shared/lib/cn";
 import { ColorSwatches } from "./color-swatches";
 import { preOrderFormSchema, type PreOrderFormType } from "./pre-order-form.schema";
@@ -32,7 +35,7 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
   const [quantity, setQuantity] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
 
   const {
     register,
@@ -51,7 +54,7 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
 
   function handleClose() {
     onClose();
-    setIsSuccess(false);
+    setCreatedOrder(null);
     setSubmitError(null);
     setSelectedColor(product.primaryColor);
     setSelectedSize("M");
@@ -70,7 +73,8 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
           customizationDetails: [{ size: selectedSize, quantity }],
         },
       ],
-      paymentMethod: "cash",
+      // Pre-orders are prepaid by bank transfer; the API enforces this too.
+      paymentMethod: "bank",
       address: data.address.trim(),
       name: data.name.trim(),
       phone: data.phone.trim(),
@@ -84,18 +88,41 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
       return;
     }
 
-    setIsSuccess(true);
+    setCreatedOrder(order);
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Đặt trước sản phẩm" description={product.name}>
-      {isSuccess ? (
-        <div className="flex flex-col gap-4 text-center">
-          <p className="text-sm text-foreground">
-            Đã ghi nhận đơn đặt trước của bạn. Chúng tôi sẽ liên hệ khi sản phẩm sẵn sàng.
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={createdOrder ? "Thanh toán đơn đặt trước" : "Đặt trước sản phẩm"}
+      description={
+        createdOrder
+          ? `Mã đơn ${createdOrder.hash} · ${formatPrice(createdOrder.total)}`
+          : product.name
+      }
+    >
+      {createdOrder ? (
+        <div className="flex flex-col gap-4">
+          {createdOrder.payment ? (
+            <BankTransferPanel payment={createdOrder.payment} orderHash={createdOrder.hash} />
+          ) : (
+            <p className="text-sm text-foreground">
+              Đã ghi nhận đơn đặt trước. Dreamkit sẽ liên hệ để hướng dẫn thanh toán.
+            </p>
+          )}
+          <p className="text-center text-xs text-muted">
+            Bạn có thể xem lại mã QR bất cứ lúc nào tại{" "}
+            <Link
+              href={`/track-order?hash=${encodeURIComponent(createdOrder.hash)}`}
+              className="font-medium text-forest underline underline-offset-4"
+            >
+              Tra cứu đơn hàng
+            </Link>
+            .
           </p>
           <Button type="button" size="lg" className="w-full" onClick={handleClose}>
-            Đóng
+            Tôi đã chuyển khoản
           </Button>
         </div>
       ) : (
@@ -177,11 +204,22 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
             {errors.note ? <p className="mt-1 text-xs text-red-600">{errors.note.message}</p> : null}
           </div>
 
+          <div className="flex items-center justify-between rounded-card bg-surface px-4 py-3 text-sm">
+            <span className="text-muted">Thanh toán trước</span>
+            <span className="font-display text-lg font-semibold text-forest">
+              {formatPrice(product.price * quantity)}
+            </span>
+          </div>
+          <p className="-mt-2 text-xs leading-relaxed text-muted">
+            Đơn đặt trước cần thanh toán trước 100% qua chuyển khoản. Mã QR thanh toán hiện ra
+            sau khi bạn xác nhận.
+          </p>
+
           {submitError ? <p className="text-xs text-red-600">{submitError}</p> : null}
 
           <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? <Spinner /> : null}
-            Xác nhận đặt trước
+            Xác nhận và thanh toán
           </Button>
         </form>
       )}

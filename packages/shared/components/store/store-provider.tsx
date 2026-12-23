@@ -115,6 +115,23 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
     [accessToken, showToast],
   );
 
+  const setOrderPaidAction = useCallback(
+    async (id: string, isPaid: boolean) => {
+      if (!accessToken) {
+        return false;
+      }
+      const result = await updateOrderApi(accessToken, id, { isPaid });
+      if (!result.ok) {
+        showToast(result.message, "error");
+        return false;
+      }
+      const updated = result.order;
+      setOrders((current) => current.map((order) => (order.id === id ? updated : order)));
+      return true;
+    },
+    [accessToken, showToast],
+  );
+
   const deleteOrderAction = useCallback(
     async (id: string) => {
       if (!accessToken) {
@@ -141,6 +158,7 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
       refreshOrders,
       createOrder: createOrderAction,
       updateOrderStatus: updateOrderStatusAction,
+      setOrderPaid: setOrderPaidAction,
       deleteOrder: deleteOrderAction,
     }),
     [

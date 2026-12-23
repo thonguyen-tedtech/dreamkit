@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { BankTransferPanel } from "@/components/payment/bank-transfer-panel";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import {
@@ -136,6 +137,26 @@ function OrderResult({ order }: OrderResultProps) {
           {PRODUCT_DESIGN_MODE_LABELS[order.productDesignMode]}
         </span>
       </div>
+
+      {order.payment ? (
+        <section
+          aria-label="Thanh toán chuyển khoản"
+          className="mt-6 rounded-card border border-gold/50 bg-background p-5"
+        >
+          <h3 className="font-display text-xl font-semibold text-foreground">
+            Chờ thanh toán
+          </h3>
+          <p className="mt-1 text-sm text-muted">
+            Quét mã VietQR để thanh toán. Trạng thái sẽ chuyển sang &quot;Đã thanh toán&quot; khi
+            Dreamkit nhận được tiền.
+          </p>
+          <BankTransferPanel
+            payment={order.payment}
+            orderHash={order.hash}
+            className="mx-auto mt-5 max-w-md"
+          />
+        </section>
+      ) : null}
 
       {order.status === "cancelled" ? (
         <p className="mt-6 rounded-card border border-dashed border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">

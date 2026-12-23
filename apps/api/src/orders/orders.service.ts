@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
@@ -15,7 +16,12 @@ import { OrderStatus } from '../common/enums/order-status.enum';
 import { OrderType } from '../common/enums/order-type.enum';
 import { ProductDesignMode } from '../common/enums/product-design-mode.enum';
 import { UserRole } from '../common/enums/user-role.enum';
+import { PaymentMethod } from '../common/enums/payment-method.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
+import {
+  BankTransferService,
+  type BankTransferInstructions,
+} from '../payments/bank-transfer.service';
 import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -41,6 +47,14 @@ const STATUS_TIMESTAMP_FIELDS: Partial<
 /** Relations every order response carries (`user`, `items[].product`). */
 const ORDER_RELATIONS = { user: true, items: { product: true } } as const;
 
+/**
+ * Order as returned by the API. `payment` carries bank-transfer (VietQR)
+ * instructions while a bank-transfer order is still unpaid, otherwise null.
+ */
+export type OrderResponse = Order & {
+  payment: BankTransferInstructions | null;
+};
+
 type OrderItemInput = Pick<
   OrderItem,
   | 'productId'
@@ -60,12 +74,13 @@ export class OrdersService {
     private readonly dataSource: DataSource,
     private readonly productsService: ProductsService,
     private readonly discountCodesService: DiscountCodesService,
+    private readonly bankTransferService: BankTransferService,
   ) {}
 
   async create(
     createOrderDto: CreateOrderDto,
     currentUser?: User,
-  ): Promise<Order> {
+  ): Promise<OrderResponse> {
     if (!currentUser && (!createOrderDto.name || !createOrderDto.phone)) {
       throw new BadRequestException(
         'name and phone are required for a guest order',
@@ -194,6 +209,17 @@ export class OrdersService {
         );
       }
 
+      // Pre-orders are paid up front by bank transfer (VietQR), never COD.
+      const hasPreOrder = items.some((item) => item.isPreOrder);
+      if (hasPreOrder && !this.bankTransferService.isConfigured()) {
+        throw new ServiceUnavailableException(
+          'Đặt trước tạm thời chưa khả dụng vì chưa cấu hình thanh toán chuyển khoản.',
+        );
+      }
+      const paymentMethod = hasPreOrder
+        ? PaymentMethod.Bank
+        : createOrderDto.paymentMethod;
+
       const orderType = createOrderDto.orderType ?? OrderType.Single;
       const status = isCustom ? OrderStatus.IN_PRODUCTION : OrderStatus.PENDING;
 
@@ -212,7 +238,7 @@ export class OrdersService {
         discount,
         discountCode,
         discountPercent,
-        paymentMethod: createOrderDto.paymentMethod,
+        paymentMethod,
         address: createOrderDto.address,
         name: createOrderDto.name,
         phone: createOrderDto.phone,
@@ -235,7 +261,7 @@ export class OrdersService {
     );
   }
 
-  async findAll(currentUser: User): Promise<Order[]> {
+  async findAll(currentUser: User): Promise<OrderResponse[]> {
     const where: FindOptionsWhere<Order> =
       currentUser.role === UserRole.Admin ? {} : { userId: currentUser.id };
 
@@ -248,7 +274,7 @@ export class OrdersService {
     return orders.map((order) => this.present(order));
   }
 
-  async findOne(id: string, currentUser: User): Promise<Order> {
+  async findOne(id: string, currentUser: User): Promise<OrderResponse> {
     const order = await this.findWithRelations({ id });
 
     if (
@@ -261,11 +287,14 @@ export class OrdersService {
     return this.present(order);
   }
 
-  async findByHash(hash: string): Promise<Order> {
+  async findByHash(hash: string): Promise<OrderResponse> {
     return this.loadOrder({ hash }, `Order with hash "${hash}" not found`);
   }
 
-  async update(id: string, updateOrderDto: UpdateOrderDto): Promise<Order> {
+  async update(
+    id: string,
+    updateOrderDto: UpdateOrderDto,
+  ): Promise<OrderResponse> {
     const existing = await this.orderRepository.findOneBy({ id });
 
     if (!existing) {
@@ -321,7 +350,7 @@ export class OrdersService {
   private async loadOrder(
     where: FindOptionsWhere<Order>,
     notFoundMessage: string,
-  ): Promise<Order> {
+  ): Promise<OrderResponse> {
     const order = await this.findWithRelations(where);
 
     if (!order) {
@@ -332,7 +361,7 @@ export class OrdersService {
   }
 
   /** Strips private user fields so an order never leaks them in a response. */
-  private present(order: Order): Order {
+  private present(order: Order): OrderResponse {
     if (order.user) {
       const { emailVerificationExpires, ...user } = order.user;
       void emailVerificationExpires;
@@ -341,6 +370,15 @@ export class OrdersService {
       order.user = null;
     }
 
-    return order;
+    const awaitingTransfer =
+      order.paymentMethod === PaymentMethod.Bank &&
+      !order.isPaid &&
+      order.status !== OrderStatus.CANCELLED;
+
+    return Object.assign(order, {
+      payment: awaitingTransfer
+        ? this.bankTransferService.instructionsFor(order)
+        : null,
+    });
   }
 }

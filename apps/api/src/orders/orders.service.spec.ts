@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
@@ -9,6 +10,7 @@ import { PaymentMethod } from '../common/enums/payment-method.enum';
 import { ProductDesignMode } from '../common/enums/product-design-mode.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
+import { BankTransferService } from '../payments/bank-transfer.service';
 import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -106,6 +108,20 @@ describe('OrdersService', () => {
     resolveForCheckout: jest.fn(),
   };
 
+  const transferInstructions = {
+    bankName: 'Vietcombank',
+    accountNumber: '0123456789',
+    accountName: 'DREAMKIT',
+    amount: 300_000,
+    transferContent: 'DK 1',
+    qrPayload: '000201...',
+  };
+
+  const mockBankTransferService = {
+    isConfigured: jest.fn(() => true),
+    instructionsFor: jest.fn(() => transferInstructions),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -126,6 +142,7 @@ describe('OrdersService', () => {
         { provide: getDataSourceToken(), useValue: mockDataSource },
         { provide: ProductsService, useValue: mockProductsService },
         { provide: DiscountCodesService, useValue: mockDiscountCodesService },
+        { provide: BankTransferService, useValue: mockBankTransferService },
       ],
     }).compile();
 
@@ -221,7 +238,7 @@ describe('OrdersService', () => {
     it('returns the populated saved order', async () => {
       const result = await service.create(guestDto);
 
-      expect(result).toEqual(savedOrder);
+      expect(result).toEqual({ ...savedOrder, payment: null });
     });
 
     it('generates a server-side hash in the DK-<phone5>-<ts5> format (never caller-supplied)', async () => {
@@ -416,6 +433,50 @@ describe('OrdersService', () => {
         ]);
       },
     );
+
+    describe('pre-order payment', () => {
+      const preOrderDto = {
+        ...guestDto,
+        paymentMethod: PaymentMethod.Cash,
+        items: [
+          {
+            productId: preOrderProduct.id,
+            customizationDetails: [{ size: 'M', quantity: 3 }],
+          },
+        ],
+      };
+
+      beforeEach(() => {
+        mockProductsService.findOne.mockResolvedValue(preOrderProduct);
+      });
+
+      it('forces bank transfer even when the client asks for cash', async () => {
+        await service.create(preOrderDto);
+
+        expect(mockCreateOrder).toHaveBeenCalledWith(
+          expect.objectContaining({ paymentMethod: PaymentMethod.Bank }),
+        );
+      });
+
+      it('rejects pre-orders with 503 when bank transfer is not configured', async () => {
+        mockBankTransferService.isConfigured.mockReturnValueOnce(false);
+
+        await expect(service.create(preOrderDto)).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+        expect(mockTxOrderRepository.save).not.toHaveBeenCalled();
+      });
+
+      it('keeps the requested payment method for in-stock orders', async () => {
+        mockProductsService.findOne.mockResolvedValue(product);
+
+        await service.create(guestDto);
+
+        expect(mockCreateOrder).toHaveBeenCalledWith(
+          expect.objectContaining({ paymentMethod: PaymentMethod.Cash }),
+        );
+      });
+    });
 
     it('defaults orderType to Single and productDesignMode to Standard, with status Pending', async () => {
       await service.create(guestDto);
@@ -864,5 +925,51 @@ describe('OrdersService', () => {
         id: 'order-1',
       });
     });
+  });
+
+  describe('payment instructions', () => {
+    it.each([
+      [
+        {
+          paymentMethod: PaymentMethod.Bank,
+          isPaid: false,
+          status: OrderStatus.PENDING,
+        },
+        true,
+      ],
+      [
+        {
+          paymentMethod: PaymentMethod.Bank,
+          isPaid: true,
+          status: OrderStatus.PENDING,
+        },
+        false,
+      ],
+      [
+        {
+          paymentMethod: PaymentMethod.Cash,
+          isPaid: false,
+          status: OrderStatus.PENDING,
+        },
+        false,
+      ],
+      [
+        {
+          paymentMethod: PaymentMethod.Bank,
+          isPaid: false,
+          status: OrderStatus.CANCELLED,
+        },
+        false,
+      ],
+    ])(
+      'order %o carries payment instructions: %s',
+      async (fields, expected) => {
+        savedOrder = { ...savedOrder, ...fields };
+
+        const order = await service.findByHash('generated-hash');
+
+        expect(order.payment).toEqual(expected ? transferInstructions : null);
+      },
+    );
   });
 });
