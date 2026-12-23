@@ -1,7 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@dreamkit/shared/components/ui/container";
-import { ArrowRightIcon } from "@/components/ui/icons";
+import {
+  ArrowRightIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  ReceiptIcon,
+} from "@/components/ui/icons";
+import { COMPANY, formatPhone } from "@/lib/company";
+import { POLICY_PAGES } from "@/lib/policies";
 
 interface FooterLink {
   readonly label: string;
@@ -20,26 +28,39 @@ const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: "Trang chủ", href: "/" },
       { label: "Cửa hàng", href: "/shop" },
       { label: "Catalogue", href: "/catalogue" },
-      { label: "FAQs", href: "/faqs" },
+      { label: "Tra cứu đơn hàng", href: "/track-order" },
     ],
   },
   {
     title: "Hỗ trợ",
     links: [
-      { label: "Tra cứu đơn hàng", href: "/track-order" },
-      { label: "Hướng dẫn đặt hàng", href: "/faqs" },
-      { label: "Chính sách đổi trả", href: "/faqs" },
+      { label: "FAQs", href: "/faqs" },
+      ...POLICY_PAGES.map((page) => ({ label: page.navLabel, href: `/${page.slug}` })),
     ],
   },
   {
     title: "Kết nối",
     links: [
-      { label: "Fanpage", href: "https://www.facebook.com/dreamkitvn" },
-      { label: "Zalo", href: "https://zalo.me/0934907570" },
-      { label: "Hotline", href: "tel:0934907570" },
+      { label: "Fanpage", href: COMPANY.facebookUrl },
+      { label: "Zalo", href: COMPANY.zaloUrl },
     ],
   },
 ];
+
+interface ContactItem {
+  readonly icon: React.ComponentType<{ size?: number; className?: string }>;
+  readonly label: string;
+  readonly value: string;
+  readonly href?: string;
+}
+
+/** Only details that are filled in `COMPANY` are shown. */
+const CONTACT_ITEMS: readonly ContactItem[] = [
+  { icon: PhoneIcon, label: "Hotline", value: formatPhone(COMPANY.phone), href: `tel:${COMPANY.phone}` },
+  { icon: MailIcon, label: "Email", value: COMPANY.email, href: `mailto:${COMPANY.email}` },
+  { icon: ReceiptIcon, label: "MST", value: COMPANY.taxId },
+  { icon: MapPinIcon, label: "Địa chỉ", value: COMPANY.address },
+].filter((item) => item.value);
 
 export function SiteFooter() {
   return (
@@ -59,6 +80,27 @@ export function SiteFooter() {
                 Thiết kế &amp; sản xuất áo đấu bóng đá riêng cho từng đội bóng. Tự hào
                 là sản phẩm được tạo ra tại Việt Nam.
               </p>
+              <address className="flex flex-col gap-2.5 text-sm not-italic text-accent-foreground/80">
+                {COMPANY.legalName ? (
+                  <p className="font-semibold text-accent-foreground">{COMPANY.legalName}</p>
+                ) : null}
+                {CONTACT_ITEMS.map(({ icon: Icon, label, value, href }) => (
+                  <p key={label} className="flex items-start gap-2.5">
+                    <Icon size={16} className="mt-0.5 shrink-0 text-gold" />
+                    <span>
+                      <span className="sr-only">{label}: </span>
+                      {label === "MST" ? <span aria-hidden="true">MST: </span> : null}
+                      {href ? (
+                        <a href={href} className="transition-colors hover:text-white">
+                          {value}
+                        </a>
+                      ) : (
+                        value
+                      )}
+                    </span>
+                  </p>
+                ))}
+              </address>
               <Link href="/#custom" className="btn-gold h-11 w-fit px-5 text-xs">
                 Thiết kế ngay
                 <ArrowRightIcon />
@@ -75,14 +117,23 @@ export function SiteFooter() {
                     const isExternal = link.href.startsWith("http");
                     return (
                       <li key={link.label}>
-                        <a
-                          href={link.href}
-                          target={isExternal ? "_blank" : undefined}
-                          rel={isExternal ? "noopener noreferrer" : undefined}
-                          className="text-sm text-accent-foreground/70 transition-colors hover:text-white"
-                        >
-                          {link.label}
-                        </a>
+                        {isExternal ? (
+                          <a
+                            href={link.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-accent-foreground/70 transition-colors hover:text-white"
+                          >
+                            {link.label}
+                          </a>
+                        ) : (
+                          <Link
+                            href={link.href}
+                            className="text-sm text-accent-foreground/70 transition-colors hover:text-white"
+                          >
+                            {link.label}
+                          </Link>
+                        )}
                       </li>
                     );
                   })}

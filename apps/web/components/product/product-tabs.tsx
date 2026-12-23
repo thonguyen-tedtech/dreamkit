@@ -152,6 +152,14 @@ function PolicyPanel() {
         logo đội), trừ trường hợp lỗi từ phía Dreamkit.
       </li>
       <li>Chi phí vận chuyển đổi trả do lỗi sản xuất được Dreamkit hỗ trợ toàn bộ.</li>
+      <li>
+        <a
+          href="/chinh-sach-doi-tra"
+          className="font-medium text-foreground underline underline-offset-4 hover:text-forest-soft"
+        >
+          Xem chính sách đổi trả đầy đủ
+        </a>
+      </li>
     </ul>
   );
 }
