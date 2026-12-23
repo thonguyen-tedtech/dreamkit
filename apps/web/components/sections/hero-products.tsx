@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
 
 export function HeroProducts() {
@@ -18,12 +18,13 @@ export function HeroProducts() {
           key={product.id}
           className="relative size-16 overflow-hidden rounded-card border border-accent-foreground/20"
         >
-          <Image
+          <ImageWithFallback
             src={product.image}
             alt={product.name}
             fill
             sizes="64px"
             className="object-cover"
+            fallbackClassName="bg-white/10 text-accent-foreground/60 backdrop-blur"
           />
         </li>
       ))}
