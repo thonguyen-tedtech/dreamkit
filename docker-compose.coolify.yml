@@ -73,7 +73,6 @@ services:
       # The password is generated: read it under Environment Variables.
       ADMIN_EMAIL: ${ADMIN_EMAIL:?}
       ADMIN_PASSWORD: ${SERVICE_PASSWORD_ADMIN}
-      UPLOADS_DIR: /app/public/uploads
       # Cloudflare R2 for product images (uploads answer 503 until set).
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
       R2_BUCKET: ${R2_BUCKET:-dreamkit-products}
@@ -99,8 +98,6 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       # Two-step reset links are emailed here.
       TOTP_RECOVERY_EMAIL: ${ADMIN_EMAIL:?}
-    volumes:
-      - api-uploads:/app/public/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -153,4 +150,3 @@ services:
 volumes:
   postgres-data:
   redis-data:
-  api-uploads:

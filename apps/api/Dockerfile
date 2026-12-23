@@ -23,10 +23,9 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
  && cp -r apps/api/dist /out/dist
 
 FROM node:${NODE_VERSION}-slim AS runner
-ENV NODE_ENV=production PORT=18000 UPLOADS_DIR=/app/public/uploads
+ENV NODE_ENV=production PORT=18000
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
-RUN mkdir -p /app/public/uploads && chown -R node:node /app/public
 USER node
 EXPOSE 18000
 # Pending TypeORM migrations run on boot (DB_MIGRATIONS_RUN, default true).

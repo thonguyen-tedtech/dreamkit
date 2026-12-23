@@ -65,7 +65,7 @@ Later deploys never touch existing accounts, even if you change these variables.
 
 ## Backups and operations
 
-- Data lives in the `postgres-data`, `redis-data` and `api-uploads` volumes. Back up Postgres (Coolify's scheduled backups, or `pg_dump` from the `postgres` container).
+- Data lives in the `postgres-data` and `redis-data` volumes. Back up Postgres (Coolify's scheduled backups, or `pg_dump` from the `postgres` container).
 - Health checks: the API serves `GET /api/health` (checks the database); the apps check their own home and login pages.
 - Logs: per service in Coolify.
 - Swagger and public sign-up are off. Turning them on needs a change to the compose file.

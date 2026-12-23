@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser = require('cookie-parser');
 import type { NextFunction, Request, Response } from 'express';
-import { resolve } from 'path';
 import { csrfGuard } from './auth/csrf.middleware';
 import { setupSwagger } from './swagger';
 
@@ -40,10 +39,6 @@ export function configureApp(app: INestApplication): string | null {
     csrfGuard(configService.get<string>('JWT_COOKIE_NAME', 'access_token')),
   );
   app.setGlobalPrefix('api');
-  express.useStaticAssets(
-    resolve(configService.get<string>('UPLOADS_DIR', './public/uploads')),
-    { prefix: configService.get<string>('UPLOADS_BASE_URL', '/uploads') },
-  );
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
