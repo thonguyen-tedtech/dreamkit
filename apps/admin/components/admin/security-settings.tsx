@@ -127,6 +127,12 @@ export function SecuritySettings() {
               Bật từ {new Date(status.enabledAt).toLocaleString("vi-VN")}.
             </p>
           ) : null}
+          {!status.available ? (
+            <p className="rounded-card border border-red-200 bg-red-50 px-4 py-3 text-xs leading-relaxed text-red-800">
+              Máy chủ chưa cấu hình khoá mã hoá (biến môi trường TOTP_ENCRYPTION_KEY) nên chưa thể bật xác
+              thực hai bước.
+            </p>
+          ) : null}
           <RecoveryNote configured={status.recoveryConfigured} />
           <div>
             {status.enabled ? (
@@ -134,7 +140,7 @@ export function SecuritySettings() {
                 Tắt xác thực hai bước
               </Button>
             ) : (
-              <Button onClick={() => void beginSetup()} disabled={busy}>
+              <Button onClick={() => void beginSetup()} disabled={busy || !status.available}>
                 {busy ? <Spinner /> : null}
                 Bật xác thực hai bước
               </Button>

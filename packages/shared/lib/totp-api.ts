@@ -12,6 +12,8 @@ export interface TotpStatus {
   readonly enabledAt?: string;
   /** False when the server has no TOTP_RECOVERY_EMAIL (no reset by email). */
   readonly recoveryConfigured: boolean;
+  /** False when the server has no TOTP_ENCRYPTION_KEY (setup impossible). */
+  readonly available: boolean;
 }
 
 export interface TotpSetup {

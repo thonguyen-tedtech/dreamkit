@@ -7,11 +7,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { createHash } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { MailService } from '../../mail/mail.service';
 import { User } from '../../users/entities/user.entity';
 import { UserTotp } from './entities/user-totp.entity';
 import { MAX_FAILED_ATTEMPTS, maskEmail, TotpService } from './totp.service';
+import { isEncrypted } from './totp-crypto';
 import { timeStep, totpCode } from './totp.util';
 
 const user = { id: 'u1', email: 'admin@dreamkit.vn' } as User;
@@ -39,25 +40,11 @@ describe('TotpService', () => {
     }),
   };
 
-  const currentCode = () =>
-    totpCode(record?.secret ?? record?.pendingSecret ?? '', timeStep());
+  let plainSecret = '';
+  const currentCode = () => totpCode(plainSecret, timeStep());
+  const KEY = randomBytes(32).toString('base64');
 
-  async function enable() {
-    await service.startSetup(user);
-    await service.confirmSetup(user, currentCode());
-    // Pretend the setup code was used a step ago so the current one is fresh.
-    (record as UserTotp).lastUsedStep = timeStep() - 2;
-  }
-
-  beforeEach(async () => {
-    record = null;
-    config = {
-      TOTP_RECOVERY_EMAIL: 'owner@dreamkit.vn',
-      ADMIN_URL: 'https://admin.dreamkit.vn/',
-    };
-    jest.clearAllMocks();
-    sendTotpResetEmail.mockResolvedValue(true);
-
+  async function build() {
     const moduleRef = await Test.createTestingModule({
       providers: [
         TotpService,
@@ -69,12 +56,74 @@ describe('TotpService', () => {
         },
       ],
     }).compile();
-    service = moduleRef.get(TotpService);
+    return moduleRef.get(TotpService);
+  }
+
+  async function enable() {
+    plainSecret = (await service.startSetup(user)).secret;
+    await service.confirmSetup(user, currentCode());
+    // Pretend the setup code was used a step ago so the current one is fresh.
+    (record as UserTotp).lastUsedStep = timeStep() - 2;
+  }
+
+  beforeEach(async () => {
+    record = null;
+    config = {
+      TOTP_RECOVERY_EMAIL: 'owner@dreamkit.vn',
+      ADMIN_URL: 'https://admin.dreamkit.vn/',
+      TOTP_ENCRYPTION_KEY: KEY,
+    };
+    jest.clearAllMocks();
+    sendTotpResetEmail.mockResolvedValue(true);
+    service = await build();
+  });
+
+  describe('encryption at rest', () => {
+    it('stores pending and active secrets encrypted', async () => {
+      plainSecret = (await service.startSetup(user)).secret;
+      expect(isEncrypted(record?.pendingSecret ?? '')).toBe(true);
+      expect(record?.pendingSecret).not.toContain(plainSecret);
+
+      await service.confirmSetup(user, currentCode());
+      expect(isEncrypted(record?.secret ?? '')).toBe(true);
+      expect(record?.secret).not.toContain(plainSecret);
+    });
+
+    it('re-encrypts a secret saved before encryption on the next sign-in', async () => {
+      plainSecret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+      record = {
+        userId: user.id,
+        secret: plainSecret,
+        lastUsedStep: timeStep() - 2,
+        failedAttempts: 0,
+      } as UserTotp;
+
+      await service.verifyCode(user.id, currentCode());
+
+      expect(isEncrypted(record.secret ?? '')).toBe(true);
+    });
+
+    it('refuses setup without TOTP_ENCRYPTION_KEY', async () => {
+      config.TOTP_ENCRYPTION_KEY = undefined;
+      service = await build();
+      await expect(service.startSetup(user)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('answers 503 rather than accepting codes with the wrong key', async () => {
+      await enable();
+      config.TOTP_ENCRYPTION_KEY = randomBytes(32).toString('base64');
+      service = await build();
+      await expect(service.verifyCode(user.id, currentCode())).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
   });
 
   it('only enables after a valid code from the new secret', async () => {
     const setup = await service.startSetup(user);
-    expect(setup.otpauthUrl).toContain('otpauth://totp/');
+    expect(setup.otpauthUrl).toContain(`secret=${setup.secret}`);
     expect(await service.isEnabled(user.id)).toBe(false);
 
     await expect(service.confirmSetup(user, '000000')).rejects.toThrow(

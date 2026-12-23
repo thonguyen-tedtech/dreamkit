@@ -38,7 +38,9 @@ export class TotpController {
 
   @Get()
   @ApiOperation({ summary: 'Two-factor status of the signed-in admin' })
-  @ApiOkResponse({ description: '{ enabled, enabledAt, recoveryConfigured }' })
+  @ApiOkResponse({
+    description: '{ enabled, enabledAt, recoveryConfigured, available }',
+  })
   status(@CurrentUser() user: User) {
     return this.totpService.status(user.id);
   }

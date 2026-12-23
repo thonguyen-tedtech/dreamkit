@@ -72,7 +72,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
-      # Email. Defaults to the local Mailpit catcher; set SMTP_* for real mail.
+      # Email: Resend when RESEND_API_KEY is set, otherwise SMTP (defaults to
+      # the local Mailpit catcher).
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_USER: ${SMTP_USER:-}
@@ -80,6 +82,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Dreamkit <noreply@dreamkit.local>}
       # Two-factor reset links go to this mailbox and open this admin URL.
       TOTP_RECOVERY_EMAIL: ${TOTP_RECOVERY_EMAIL:-}
+      # AES-256 key for TOTP secrets at rest (openssl rand -base64 32).
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
       ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://localhost:13001}
     ports:
       - "${API_PORT:-8000}:18000"

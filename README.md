@@ -119,13 +119,21 @@ asks for the 6-digit code after the password.
   that account; sign in with the password and set it up again. Only someone
   who knows the password can request the link.
 
+Authenticator secrets are encrypted in the database (AES-256-GCM, bound to
+the user). Two-factor can't be turned on until the key is set.
+
 ```bash
-TOTP_RECOVERY_EMAIL=owner@yourdomain.vn   # mailbox only trusted people read
-SMTP_HOST=... SMTP_PORT=587 SMTP_USER=... SMTP_PASS=... MAIL_FROM=...
+TOTP_RECOVERY_EMAIL=owner@yourdomain.vn        # mailbox only trusted people read
+TOTP_ENCRYPTION_KEY=$(openssl rand -base64 32)   # keep it; changing it breaks enrolled admins
+RESEND_API_KEY=re_...                           # Resend > API Keys
+MAIL_FROM="Dreamkit <noreply@yourdomain.vn>"    # domain verified in Resend
 ```
 
-In development leave `SMTP_*` empty: Docker sends mail to **Mailpit**, and
-every email (including reset links) shows up at http://localhost:18025.
+Email goes through **Resend** when `RESEND_API_KEY` is set. Without it (local
+development) Docker sends mail over SMTP to **Mailpit**, and every email
+(including reset links) shows up at http://localhost:18025. If you ever lose
+`TOTP_ENCRYPTION_KEY`, admins can still get in with the emailed reset link
+after the new key is set.
 
 ## Admin push notifications (PWA)
 

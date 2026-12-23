@@ -14,6 +14,12 @@ import { MoreThan, Repository } from 'typeorm';
 import { MailService } from '../../mail/mail.service';
 import { User } from '../../users/entities/user.entity';
 import { UserTotp } from './entities/user-totp.entity';
+import {
+  decryptSecret,
+  encryptSecret,
+  isEncrypted,
+  parseEncryptionKey,
+} from './totp-crypto';
 import { buildOtpauthUrl, generateTotpSecret, verifyTotp } from './totp.util';
 
 export const TOTP_ISSUER = 'Dreamkit Admin';
@@ -38,13 +44,25 @@ const sha256 = (value: string) =>
 @Injectable()
 export class TotpService {
   private readonly logger = new Logger(TotpService.name);
+  /** AES-256 key for secrets at rest; null disables setting up TOTP. */
+  private readonly encryptionKey: Buffer | null;
 
   constructor(
     @InjectRepository(UserTotp)
     private readonly totpRepository: Repository<UserTotp>,
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
-  ) {}
+  ) {
+    this.encryptionKey = parseEncryptionKey(
+      this.configService.get<string>('TOTP_ENCRYPTION_KEY'),
+    );
+    if (!this.encryptionKey) {
+      this.logger.error(
+        'TOTP_ENCRYPTION_KEY is missing or not 32 bytes of base64 ' +
+          '(openssl rand -base64 32); two-factor setup and sign-in are unavailable.',
+      );
+    }
+  }
 
   async isEnabled(userId: string): Promise<boolean> {
     const record = await this.totpRepository.findOneBy({ userId });
@@ -57,6 +75,8 @@ export class TotpService {
       enabled: Boolean(record?.secret),
       enabledAt: record?.secret ? record.enabledAt : null,
       recoveryConfigured: Boolean(this.recoveryEmail()),
+      /** False when TOTP_ENCRYPTION_KEY is missing: setup is impossible. */
+      available: this.encryptionKey !== null,
     };
   }
 
@@ -66,15 +86,12 @@ export class TotpService {
     if (record.secret) {
       throw new BadRequestException('Two-factor authentication is already on');
     }
-    record.pendingSecret = generateTotpSecret();
+    const secret = generateTotpSecret();
+    record.pendingSecret = this.seal(secret, user.id);
     await this.totpRepository.save(record);
     return {
-      secret: record.pendingSecret,
-      otpauthUrl: buildOtpauthUrl(
-        record.pendingSecret,
-        user.email,
-        TOTP_ISSUER,
-      ),
+      secret,
+      otpauthUrl: buildOtpauthUrl(secret, user.email, TOTP_ISSUER),
     };
   }
 
@@ -83,7 +100,7 @@ export class TotpService {
     if (!record?.pendingSecret) {
       throw new BadRequestException('Start the setup first');
     }
-    const step = verifyTotp(record.pendingSecret, code);
+    const step = verifyTotp(this.open(record.pendingSecret, user.id), code);
     if (step === null) {
       throw new BadRequestException('Invalid code');
     }
@@ -122,7 +139,8 @@ export class TotpService {
       );
     }
 
-    const step = verifyTotp(record.secret, code, now);
+    const secret = this.open(record.secret, userId);
+    const step = verifyTotp(secret, code, now);
     if (step === null || step <= (record.lastUsedStep ?? -1)) {
       record.failedAttempts += 1;
       if (record.failedAttempts >= MAX_FAILED_ATTEMPTS) {
@@ -136,6 +154,10 @@ export class TotpService {
     record.lastUsedStep = step;
     record.failedAttempts = 0;
     record.lockedUntil = null;
+    if (!isEncrypted(record.secret)) {
+      // Secret saved before encryption existed: store it encrypted now.
+      record.secret = this.seal(secret, userId);
+    }
     await this.totpRepository.save(record);
   }
 
@@ -208,6 +230,38 @@ export class TotpService {
       `Two-factor authentication reset by email link for ${email}`,
     );
     return { email };
+  }
+
+  /** Encrypts a secret for storage. */
+  private seal(secret: string, userId: string): string {
+    return encryptSecret(secret, this.requireKey(), userId);
+  }
+
+  /** Decrypts a stored secret (plaintext from before encryption passes through). */
+  private open(stored: string, userId: string): string {
+    if (!isEncrypted(stored)) {
+      return stored;
+    }
+    try {
+      return decryptSecret(stored, this.requireKey(), userId);
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) throw error;
+      this.logger.error(
+        `Cannot decrypt the TOTP secret of user ${userId}: wrong TOTP_ENCRYPTION_KEY?`,
+      );
+      throw new ServiceUnavailableException(
+        'Two-factor authentication is unavailable on the server',
+      );
+    }
+  }
+
+  private requireKey(): Buffer {
+    if (!this.encryptionKey) {
+      throw new ServiceUnavailableException(
+        'Two-factor authentication is unavailable: TOTP_ENCRYPTION_KEY is not configured',
+      );
+    }
+    return this.encryptionKey;
   }
 
   private async clear(userId: string): Promise<void> {
