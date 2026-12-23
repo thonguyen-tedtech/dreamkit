@@ -4,38 +4,51 @@
  */
 
 /*
- * Design tokens — "Atelier" fashion/e-commerce theme.
- * Centralised here so the palette/typography can be retuned in one place
- * (e.g. when exact Figma values are provided) without touching components.
+ * Design tokens — "Forest & Gold": cream paper, deep forest green and a warm
+ * gold accent. Shared by the storefront and the admin dashboard so both read
+ * as one brand; retune the palette here, never in components.
  */
 @theme {
-  /* Brand + neutrals */
-  --color-background: #ffffff;
-  --color-surface: #f6f3ec;
-  --color-surface-strong: #ece6da;
-  --color-foreground: #16130f;
-  --color-muted: #6f6a61;
-  --color-border: #e7e1d6;
+  /* Paper + ink */
+  --color-background: #f7f4ec;
+  --color-surface: #efeadf;
+  --color-surface-strong: #e5ddcc;
+  --color-foreground: #13261d;
+  --color-muted: #5d6a62;
+  --color-border: #e2dacb;
 
-  /* Accent (ink-on-sand editorial look) */
-  --color-accent: #16130f;
-  --color-accent-foreground: #ffffff;
-  --color-highlight: #b07d4b;
+  /* Accent */
+  --color-accent: #173a2b;
+  --color-accent-foreground: #f7f4ec;
+  --color-highlight: #b8914a;
+
+  /* Brand */
+  --color-forest: #173a2b;
+  --color-forest-deep: #0f271d;
+  --color-forest-soft: #24503d;
+  --color-gold: #d9b871;
+  --color-gold-strong: #c9a157;
+  --color-gold-foreground: #1b2a20;
 
   /* Typography */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-playfair), ui-serif, Georgia, serif;
 
   /* Radii */
-  --radius-card: 0.25rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.5rem;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgb(19 38 29 / 0.06), 0 12px 32px -12px rgb(19 38 29 / 0.18);
+  --shadow-float: 0 18px 40px -18px rgb(15 39 29 / 0.55);
 
   /* Layout */
   --spacing-shell: 1.5rem;
 }
 
 /*
- * Scoped dark theme — inverts the "Atelier" tokens (sand-on-ink instead of
- * ink-on-sand) for any subtree wrapped in this class. Components never
+ * Scoped dark theme — a warm charcoal palette (light-on-dark instead of
+ * dark-on-light) for any subtree wrapped in this class. Components never
  * reference raw colours, only these custom properties via Tailwind's
  * `bg-background`/`text-foreground`/etc. utilities, so wrapping a section is
  * enough to re-theme it without touching component code.
@@ -58,6 +71,12 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   body {
@@ -114,5 +133,56 @@
     .animate-pop-in {
       animation: none;
     }
+  }
+}
+
+/* Brand components (gold CTA, glass pills) used by both apps. */
+@layer components {
+  /* Gold pill call-to-action. */
+  .btn-gold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background-image: linear-gradient(180deg, var(--color-gold), var(--color-gold-strong));
+    color: var(--color-gold-foreground);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 8px 20px -10px rgb(201 161 87 / 0.9);
+    transition:
+      filter 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .btn-gold:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+  }
+
+  /* Translucent pill used on dark imagery ("Xem thêm", tags). */
+  .pill-glass {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 9999px;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    background: rgb(15 39 29 / 0.55);
+    color: var(--color-accent-foreground);
+    backdrop-filter: blur(8px);
+  }
+
+  /* Light pill on top of imagery (location tags). */
+  .pill-light {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 9999px;
+    background: rgb(247 244 236 / 0.92);
+    color: var(--color-foreground);
+    box-shadow: 0 2px 8px rgb(15 39 29 / 0.12);
   }
 }

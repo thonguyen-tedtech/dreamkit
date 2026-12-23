@@ -335,7 +335,7 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
             {new Date(order.createdAt).toLocaleString("vi-VN")}
           </p>
           <h2 className="mt-1 font-display text-2xl text-foreground">{order.hash}</h2>
-          <p className="mt-2 flex items-center gap-2 text-xs">
+          <p className="mt-2 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs">
             <span className="rounded-full border border-border px-2 py-0.5 text-muted">
               {PAYMENT_METHOD_LABELS[order.paymentMethod]}
             </span>
@@ -467,12 +467,12 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
                     <span className="text-foreground">
                       {line.productName}
                       {line.isPreOrder ? (
-                        <span className="ml-2 rounded-full bg-accent px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-label text-accent-foreground">
+                        <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-accent px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-label text-accent-foreground">
                           Đặt trước
                         </span>
                       ) : null}
                     </span>
-                    <span className="text-muted">{formatPrice(line.lineTotal)}</span>
+                    <span className="shrink-0 whitespace-nowrap text-muted">{formatPrice(line.lineTotal)}</span>
                   </div>
                   <table className="mt-2 w-full text-left text-xs">
                     <thead className="text-muted">

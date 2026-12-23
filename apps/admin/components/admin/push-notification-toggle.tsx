@@ -88,20 +88,20 @@ export function PushNotificationToggle() {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={state === "on" ? "Thông báo đang bật" : "Cài đặt thông báo"}
-        className="relative grid size-9 place-items-center rounded-card border border-border text-foreground transition-colors hover:cursor-pointer hover:bg-background"
+        className="relative grid size-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-accent-foreground/85 transition-colors hover:cursor-pointer hover:bg-white/10 hover:text-white"
       >
         <BellIcon />
         <span
           aria-hidden="true"
           className={cn(
-            "absolute right-1.5 top-1.5 size-2 rounded-full ring-2 ring-surface",
-            state === "on" ? "bg-emerald-500" : "bg-muted/50",
+            "absolute right-2 top-2 size-2 rounded-full ring-2 ring-forest",
+            state === "on" ? "bg-gold" : "bg-white/30",
           )}
         />
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-11 z-50 w-72 rounded-card border border-border bg-background p-4 shadow-xl">
+        <div className="absolute right-0 top-12 z-50 w-72 rounded-card border border-border bg-background p-4 text-foreground shadow-float">
           <p className="text-sm font-medium text-foreground">
             Thông báo {state === "on" ? "đang bật" : "đang tắt"}
           </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-context";
@@ -28,38 +29,55 @@ export function AdminShell({ children }: AdminShellProps) {
   return (
     <AdminGuard>
       <div className="min-h-screen bg-background">
-        <header className="border-b border-border bg-surface">
-          <Container className="max-w-full flex h-16 items-center justify-between">
-            <div className="flex flex-col">
-              <Link href="/" className="font-display text-2xl font-semibold">
-                Dreamkit Admin
+        <header className="sticky top-0 z-50">
+          {/* Frosted strip behind the floating bar, as on the storefront. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 -bottom-6 -z-10 bg-background/75 backdrop-blur-md [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+          />
+          <Container className="max-w-full pt-3 pb-1">
+            <div className="flex h-16 items-center justify-between gap-4 rounded-panel bg-forest px-4 text-accent-foreground shadow-float ring-1 ring-white/5 sm:px-6">
+              <Link href="/" className="flex shrink-0 items-center gap-3" aria-label="Dreamkit Admin — Tổng quan">
+                <Image
+                  src="/images/logo.png"
+                  alt="Dreamkit"
+                  width={140}
+                  height={84}
+                  priority
+                  className="h-9 w-auto brightness-0 invert"
+                />
+                <span className="rounded-full bg-gold px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-gold-foreground">
+                  Admin
+                </span>
               </Link>
-              <p className="text-xs text-muted">Quản lý sản phẩm và đơn hàng</p>
-            </div>
-            <div className="flex items-center gap-5">
-              <Link
-                href={webUrl("/")}
-                className="hidden text-xs font-medium uppercase tracking-label text-foreground underline-offset-4 hover:underline sm:inline"
-              >
-                Về cửa hàng
-              </Link>
-              {user ? (
-                <span className="hidden text-xs text-muted md:inline">{user.email}</span>
-              ) : null}
-              <PushNotificationToggle />
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-card border border-foreground px-4 py-2 text-xs font-medium uppercase tracking-label text-foreground transition-colors hover:cursor-pointer hover:bg-foreground hover:text-background"
-              >
-                Đăng xuất
-              </button>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <Link
+                  href={webUrl("/")}
+                  className="hidden text-[0.78rem] font-medium uppercase tracking-[0.1em] text-accent-foreground/70 transition-colors hover:text-white md:inline"
+                >
+                  Về cửa hàng
+                </Link>
+                {user ? (
+                  <span className="hidden max-w-48 truncate text-xs text-accent-foreground/60 lg:inline">
+                    {user.email}
+                  </span>
+                ) : null}
+                <PushNotificationToggle />
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="h-10 whitespace-nowrap rounded-xl border border-white/10 bg-white/5 px-3 text-xs sm:px-4 font-medium uppercase tracking-[0.1em] text-accent-foreground transition-colors hover:cursor-pointer hover:bg-white/10 hover:text-white"
+                >
+                  Đăng xuất
+                </button>
+              </div>
             </div>
           </Container>
         </header>
 
-        <Container className="max-w-full grid gap-10 py-10 lg:grid-cols-[220px_1fr]">
-          <aside className="h-fit rounded-card border border-border bg-surface p-4">
+        <Container className="max-w-full grid grid-cols-[minmax(0,1fr)] gap-6 py-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-10 lg:py-10">
+          <aside className="h-fit lg:sticky lg:top-28">
             <AdminNav />
           </aside>
           <main className="min-w-0">{children}</main>
