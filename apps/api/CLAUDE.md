@@ -14,6 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `pnpm migration:generate src/database/migrations/<Name>` — diff entities against the database in `DATABASE_URL` and write a migration; `pnpm migration:run` / `pnpm migration:revert` apply / roll back. In production `node dist/main` runs pending migrations on boot unless `DB_MIGRATIONS_RUN=false` (then use `pnpm migration:run:prod`).
 - `pnpm seed:admin` — upserts an admin user (by email) from `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars (uses the standalone TypeORM DataSource in `src/database/data-source.ts`, bypassing Nest DI)
 - `pnpm seed:products` — upserts the sample catalog (stable uuids) from `scripts/data/products.seed.ts`
+- `pnpm seed:orders` — replaces 10 test orders (hashes `DK-90000-00001`…`00010`) covering every order status plus COD/bank, paid/unpaid pre-order, team, custom design and discount cases; marks seed product #5 as a pre-order. Needs `seed:products` first
 
 ## Architecture
 

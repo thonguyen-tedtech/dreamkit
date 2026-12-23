@@ -114,6 +114,12 @@ pnpm build       # build api, web and admin
 pnpm --filter @dreamkit/api migration:generate src/database/migrations/<Name>   # after changing an entity
 ```
 
+Test orders for every status (re-runnable; tracked as `DK-90000-00001` to `DK-90000-00010`):
+
+```bash
+DATABASE_URL=postgres://dreamkit:dreamkit@localhost:15432/dreamkit pnpm --filter @dreamkit/api seed:orders
+```
+
 ## CI
 
 - `.github/workflows/ci.yml`: install, unit tests, and builds on every PR and on pushes to `main`.
