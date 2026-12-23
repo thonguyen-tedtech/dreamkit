@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ContactStatus } from '../common/enums/contact-status.enum';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import { ContactsService } from './contacts.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { Contact } from './entities/contact.entity';
@@ -36,6 +37,8 @@ describe('ContactsService', () => {
       Promise.resolve({ ...savedContact, ...entity }),
     );
 
+    mockPushNotifications.notifyAdmins.mockClear();
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContactsService,
@@ -43,13 +46,27 @@ describe('ContactsService', () => {
           provide: getRepositoryToken(Contact),
           useValue: mockContactRepository,
         },
+        { provide: PushNotificationsService, useValue: mockPushNotifications },
       ],
     }).compile();
 
     service = module.get(ContactsService);
   });
 
+  const mockPushNotifications = { notifyAdmins: jest.fn() };
+
   describe('create', () => {
+    it('notifies admins about the new contact', async () => {
+      await service.create(createDto);
+
+      expect(mockPushNotifications.notifyAdmins).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: `Liên hệ mới · ${savedContact.name}`,
+          url: '/contacts/',
+        }),
+      );
+    });
+
     it('saves a contact with default unread status', async () => {
       const result = await service.create(createDto);
 

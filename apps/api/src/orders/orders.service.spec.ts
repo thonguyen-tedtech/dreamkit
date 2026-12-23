@@ -11,6 +11,7 @@ import { ProductDesignMode } from '../common/enums/product-design-mode.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { BankTransferService } from '../payments/bank-transfer.service';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -117,6 +118,8 @@ describe('OrdersService', () => {
     qrPayload: '000201...',
   };
 
+  const mockPushNotifications = { notifyAdmins: jest.fn() };
+
   const mockBankTransferService = {
     isConfigured: jest.fn(() => true),
     instructionsFor: jest.fn(() => transferInstructions),
@@ -143,6 +146,7 @@ describe('OrdersService', () => {
         { provide: ProductsService, useValue: mockProductsService },
         { provide: DiscountCodesService, useValue: mockDiscountCodesService },
         { provide: BankTransferService, useValue: mockBankTransferService },
+        { provide: PushNotificationsService, useValue: mockPushNotifications },
       ],
     }).compile();
 
@@ -971,5 +975,32 @@ describe('OrdersService', () => {
         expect(order.payment).toEqual(expected ? transferInstructions : null);
       },
     );
+  });
+
+  describe('admin notifications', () => {
+    it('notifies admins about a guest order', async () => {
+      savedOrder = {
+        ...savedOrder,
+        name: 'Jane',
+        totalAmount: 420000,
+        items: [{ isPreOrder: true, customizationDetails: [{ quantity: 2 }] }],
+      };
+
+      await service.create(guestDto);
+
+      expect(mockPushNotifications.notifyAdmins).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Đơn hàng mới · generated-hash',
+          url: '/orders/',
+          body: expect.stringContaining('2 sản phẩm (đặt trước)') as string,
+        }),
+      );
+    });
+
+    it('does not notify for orders an admin creates', async () => {
+      await service.create(guestDto, adminUser);
+
+      expect(mockPushNotifications.notifyAdmins).not.toHaveBeenCalled();
+    });
   });
 });

@@ -106,6 +106,31 @@ Until all four are set, pre-orders are refused with 503. Payments are matched
 by hand: when the money arrives, an admin clicks **Xác nhận đã nhận tiền** on
 the order.
 
+## Admin push notifications (PWA)
+
+The admin site can be installed as an app and sends a push notification to
+admins' devices when a customer places an order or sends a contact message.
+Orders an admin creates in the dashboard don't trigger one.
+
+1. Generate VAPID keys once and put them in `.env` (Docker) or `apps/api/.env`:
+
+   ```bash
+   pnpm --filter @dreamkit/api exec web-push generate-vapid-keys
+   VAPID_PUBLIC_KEY=...
+   VAPID_PRIVATE_KEY=...
+   VAPID_SUBJECT=mailto:you@yourdomain.vn
+   ```
+
+2. In the admin, click the bell in the header → **Bật thông báo** and allow
+   notifications. **Gửi thử** sends a test to your own devices.
+3. On iPhone/iPad, push only works from the installed app: Safari → Share →
+   **Add to Home Screen**, then open Dreamkit Admin from the Home Screen and
+   turn on the bell there (iOS 16.4+).
+
+Push requires HTTPS in production (localhost is fine for development). Each
+browser or device is turned on separately. Logging out turns it off on that
+device. Devices the push service reports as gone are removed automatically.
+
 ## Common tasks
 
 ```bash

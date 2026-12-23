@@ -13,6 +13,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
 import { UsersModule } from './users/users.module';
 import { ProductsModule } from './products/products.module';
 import { OrdersModule } from './orders/orders.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ContactsModule } from './contacts/contacts.module';
 import { DiscountCodesModule } from './discount-codes/discount-codes.module';
 import { UploadsModule } from './uploads/uploads.module';
@@ -43,6 +44,7 @@ import { RedisModule } from './redis/redis.module';
     ProductsModule,
     OrdersModule,
     ContactsModule,
+    NotificationsModule,
     DiscountCodesModule,
     UploadsModule,
   ],

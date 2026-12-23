@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DiscountCodesModule } from '../discount-codes/discount-codes.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { ProductsModule } from '../products/products.module';
 import { OrdersService } from './orders.service';
@@ -13,6 +14,7 @@ import { Order, OrderItem } from './entities/order.entity';
     ProductsModule,
     DiscountCodesModule,
     PaymentsModule,
+    NotificationsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

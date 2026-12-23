@@ -11,18 +11,33 @@ import {
 } from './dto/list-contacts-query.dto';
 import { UpdateContactStatusDto } from './dto/update-contact-status.dto';
 import { Contact } from './entities/contact.entity';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 
 @Injectable()
 export class ContactsService {
   constructor(
     @InjectRepository(Contact)
     private readonly contactRepository: Repository<Contact>,
+    private readonly pushNotifications: PushNotificationsService,
   ) {}
 
   async create(createContactDto: CreateContactDto): Promise<Contact> {
-    return this.contactRepository.save(
+    const contact = await this.contactRepository.save(
       this.contactRepository.create(createContactDto),
     );
+
+    const message = contact.message.replace(/\s+/g, ' ').trim();
+    void this.pushNotifications.notifyAdmins({
+      title: `Liên hệ mới · ${contact.name}`,
+      body: [
+        contact.phone ?? contact.email,
+        message.length > 90 ? `${message.slice(0, 90)}…` : message,
+      ].join(' · '),
+      url: '/contacts/',
+      tag: `contact-${contact.id}`,
+    });
+
+    return contact;
   }
 
   async findAll(

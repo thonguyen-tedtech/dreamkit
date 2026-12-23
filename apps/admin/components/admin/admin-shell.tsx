@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-context";
 import { AdminGuard } from "./admin-guard";
 import { AdminNav } from "./admin-nav";
+import { PushNotificationToggle } from "./push-notification-toggle";
+import { disablePush } from "@/lib/push";
 import { Container } from "@dreamkit/shared/components/ui/container";
 import { webUrl } from "@dreamkit/shared/lib/app-urls";
 
@@ -14,9 +16,11 @@ interface AdminShellProps {
 
 export function AdminShell({ children }: AdminShellProps) {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, accessToken } = useAuth();
 
   function handleLogout() {
+    // Stop pushes to this device once nobody is signed in on it.
+    void disablePush(accessToken).catch(() => undefined);
     logout();
     router.replace("/login/");
   }
@@ -42,6 +46,7 @@ export function AdminShell({ children }: AdminShellProps) {
               {user ? (
                 <span className="hidden text-xs text-muted md:inline">{user.email}</span>
               ) : null}
+              <PushNotificationToggle />
               <button
                 type="button"
                 onClick={handleLogout}

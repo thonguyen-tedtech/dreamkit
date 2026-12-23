@@ -17,6 +17,7 @@ import { OrderType } from '../common/enums/order-type.enum';
 import { ProductDesignMode } from '../common/enums/product-design-mode.enum';
 import { UserRole } from '../common/enums/user-role.enum';
 import { PaymentMethod } from '../common/enums/payment-method.enum';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import {
   BankTransferService,
@@ -75,6 +76,7 @@ export class OrdersService {
     private readonly productsService: ProductsService,
     private readonly discountCodesService: DiscountCodesService,
     private readonly bankTransferService: BankTransferService,
+    private readonly pushNotifications: PushNotificationsService,
   ) {}
 
   async create(
@@ -255,10 +257,17 @@ export class OrdersService {
       await this.productsService.invalidateProductCaches(...touchedProductIds);
     }
 
-    return this.loadOrder(
+    const created = await this.loadOrder(
       { id: orderId },
       `Order with id "${orderId}" not found`,
     );
+
+    // Admins creating orders in the dashboard don't need to be told about them.
+    if (currentUser?.role !== UserRole.Admin) {
+      void this.pushNotifications.notifyAdmins(describeNewOrder(created));
+    }
+
+    return created;
   }
 
   async findAll(currentUser: User): Promise<OrderResponse[]> {
@@ -381,4 +390,43 @@ export class OrdersService {
         : null,
     });
   }
+}
+
+const VND = new Intl.NumberFormat('vi-VN');
+
+/** Admin push notification for a freshly placed order. */
+export function describeNewOrder(order: Order): {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+} {
+  const items = order.items ?? [];
+  const quantity = items.reduce(
+    (sum, item) =>
+      sum +
+      item.customizationDetails.reduce(
+        (count, detail) => count + detail.quantity,
+        0,
+      ),
+    0,
+  );
+  const tags = [
+    items.some((item) => item.isPreOrder) ? 'đặt trước' : null,
+    order.productDesignMode === ProductDesignMode.Custom
+      ? 'thiết kế riêng'
+      : null,
+    order.orderType === OrderType.Team ? 'đơn đội' : null,
+  ].filter(Boolean);
+
+  return {
+    title: `Đơn hàng mới · ${order.hash}`,
+    body: [
+      order.name ?? 'Khách',
+      `${VND.format(order.totalAmount)}đ`,
+      `${quantity} sản phẩm${tags.length ? ` (${tags.join(', ')})` : ''}`,
+    ].join(' · '),
+    url: '/orders/',
+    tag: `order-${order.id}`,
+  };
 }
