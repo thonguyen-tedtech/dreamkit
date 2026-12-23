@@ -42,6 +42,10 @@ docker build -f apps/admin/Dockerfile -t dreamkit-admin .
 
 `NEXT_PUBLIC_*` values and `API_PROXY_URL` are inlined at **build time** for web and admin. Pass them as `--build-arg`, or set them in `.env` for compose.
 
+## Deploy (Coolify)
+
+`docker-compose.coolify.yml` deploys the full stack to a VPS through Coolify, with generated secrets, HTTPS domains for `web` and `admin`, and a private API. See [docs/deploy-coolify.md](docs/deploy-coolify.md).
+
 ## Local development
 
 ```bash

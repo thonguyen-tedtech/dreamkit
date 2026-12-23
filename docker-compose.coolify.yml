@@ -1,0 +1,156 @@
+# Production stack for Coolify (Docker Compose build pack).
+#
+# Coolify: New Resource → Git repository → Build pack "Docker Compose"
+#   Base Directory:          /
+#   Docker Compose Location: /docker-compose.coolify.yml
+# Then give the `web` and `admin` services a domain each (Coolify's proxy adds
+# HTTPS). The API, database and Redis stay on the private network: the web
+# and admin apps reach the API through their own /api route.
+#
+# SERVICE_* variables are generated once by Coolify and kept between deploys
+# (see Environment Variables). ${VAR:?} ones must be filled in before the
+# first deploy. Full guide: docs/deploy-coolify.md
+
+x-next-build-args: &next-build-args
+  API_PROXY_URL: http://api:18000
+  # Empty on purpose: browsers call the API through the app's own /api route,
+  # which the admin's cookie session and CSRF check rely on.
+  NEXT_PUBLIC_API_URL: ""
+  NEXT_PUBLIC_UPLOADS_URL: ${NEXT_PUBLIC_UPLOADS_URL:-}
+  NEXT_PUBLIC_WEB_URL: ${SERVICE_URL_WEB_13000}
+  NEXT_PUBLIC_ADMIN_URL: ${SERVICE_URL_ADMIN_13001}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SERVICE_USER_POSTGRES}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+      POSTGRES_DB: ${POSTGRES_DB:-dreamkit}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${SERVICE_PASSWORD_REDIS}", "--appendonly", "yes"]
+    environment:
+      REDISCLI_AUTH: ${SERVICE_PASSWORD_REDIS}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 18000
+      DATABASE_URL: postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_64_POSTGRES}@postgres:5432/${POSTGRES_DB:-dreamkit}
+      REDIS_URL: redis://:${SERVICE_PASSWORD_REDIS}@redis:6379
+      # Generated secrets. Never change them after the first deploy: a new
+      # JWT_SECRET signs everyone out; a new TOTP key breaks two-step logins.
+      JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
+      TOTP_ENCRYPTION_KEY: ${SERVICE_REALBASE64_32_TOTP}
+      JWT_COOKIE_SECURE: "true"
+      JWT_COOKIE_SAME_SITE: lax
+      ALLOW_SELF_REGISTRATION: "false"
+      SWAGGER_ENABLED: "false"
+      ADMIN_URL: ${SERVICE_URL_ADMIN_13001}
+      # First admin, created on boot only while the database has none.
+      # The password is generated: read it under Environment Variables.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+      ADMIN_PASSWORD: ${SERVICE_PASSWORD_ADMIN}
+      UPLOADS_DIR: /app/public/uploads
+      # Cloudflare R2 for product images (uploads answer 503 until set).
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_BUCKET: ${R2_BUCKET:-dreamkit-products}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      # VietQR prepayment for pre-orders (refused until set).
+      BANK_BIN: ${BANK_BIN:-}
+      BANK_NAME: ${BANK_NAME:-}
+      BANK_ACCOUNT_NUMBER: ${BANK_ACCOUNT_NUMBER:-}
+      BANK_ACCOUNT_NAME: ${BANK_ACCOUNT_NAME:-}
+      # Web Push for admin notifications (off until set).
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Email: Resend when RESEND_API_KEY is set, otherwise SMTP. MAIL_FROM
+      # must use a domain verified with the provider.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+      # Two-step reset links are emailed here.
+      TOTP_RECOVERY_EMAIL: ${ADMIN_EMAIL:?}
+    volumes:
+      - api-uploads:/app/public/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      # Pending migrations run before the API starts listening.
+      start_period: 60s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args: *next-build-args
+    restart: unless-stopped
+    environment:
+      SERVICE_URL_WEB_13000:
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:13000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args: *next-build-args
+    restart: unless-stopped
+    environment:
+      SERVICE_URL_ADMIN_13001:
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:13001/login/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+volumes:
+  postgres-data:
+  redis-data:
+  api-uploads:

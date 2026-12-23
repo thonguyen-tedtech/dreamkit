@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
+import { HealthController } from './health/health.controller';
 import {
   DEFAULT_DATABASE_URL,
   POSTGRES_UUID_OPTIONS,
@@ -51,6 +52,7 @@ import { RedisModule } from './redis/redis.module';
     DiscountCodesModule,
     UploadsModule,
   ],
+  controllers: [HealthController],
   providers: [
     // First, so floods are rejected before any auth work.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
