@@ -12,7 +12,7 @@ export const COMPANY = {
   phone: SUPPORT_HOTLINE,
   /** Mã số thuế. */
   taxId: "",
-  address: "",
+  address: "84 Tống Phước Phổ, Hòa Cường, Đà Nẵng 550000, Việt Nam",
   facebookUrl: "https://www.facebook.com/dreamkitvn",
   zaloUrl: `https://zalo.me/${SUPPORT_HOTLINE}`,
 } as const;

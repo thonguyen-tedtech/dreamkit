@@ -59,7 +59,12 @@ const CONTACT_ITEMS: readonly ContactItem[] = [
   { icon: PhoneIcon, label: "Hotline", value: formatPhone(COMPANY.phone), href: `tel:${COMPANY.phone}` },
   { icon: MailIcon, label: "Email", value: COMPANY.email, href: `mailto:${COMPANY.email}` },
   { icon: ReceiptIcon, label: "MST", value: COMPANY.taxId },
-  { icon: MapPinIcon, label: "Địa chỉ", value: COMPANY.address },
+  {
+    icon: MapPinIcon,
+    label: "Địa chỉ",
+    value: COMPANY.address,
+    href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(COMPANY.address)}`,
+  },
 ].filter((item) => item.value);
 
 export function SiteFooter() {
@@ -91,7 +96,13 @@ export function SiteFooter() {
                       <span className="sr-only">{label}: </span>
                       {label === "MST" ? <span aria-hidden="true">MST: </span> : null}
                       {href ? (
-                        <a href={href} className="transition-colors hover:text-white">
+                        <a
+                          href={href}
+                          {...(href.startsWith("http")
+                            ? { target: "_blank", rel: "noopener noreferrer" }
+                            : {})}
+                          className="transition-colors hover:text-white"
+                        >
                           {value}
                         </a>
                       ) : (

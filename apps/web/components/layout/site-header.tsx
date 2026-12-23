@@ -19,7 +19,6 @@ const NAV_LINKS: readonly NavLink[] = [
   { label: "Cửa hàng", href: "/shop" },
   { label: "Catalogue", href: "/catalogue" },
   { label: "Tra cứu đơn hàng", href: "/track-order" },
-  { label: "Về chúng tôi", href: "/#journey" },
 ];
 
 const DESIGN_CTA_HREF = "/#custom";
