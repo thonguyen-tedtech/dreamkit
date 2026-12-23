@@ -42,10 +42,17 @@ interface StorageTarget {
 export class S3UploadService {
   private readonly logger = new Logger(S3UploadService.name);
   private readonly target: StorageTarget | null;
+  /** Set when storage is configured but would hand out unusable links. */
+  private readonly configError: string | null;
 
   constructor(private readonly configService: ConfigService) {
     this.target = this.resolveTarget();
-    if (this.target) {
+    this.configError = this.target
+      ? checkPublicBaseUrl(this.target.publicBaseUrl)
+      : null;
+    if (this.configError) {
+      this.logger.error(`${this.configError} Image uploads are disabled.`);
+    } else if (this.target) {
       this.logger.log(
         `Image uploads go to ${this.target.provider.toUpperCase()} bucket "${this.target.bucket}"`,
       );
@@ -57,6 +64,9 @@ export class S3UploadService {
   }
 
   async uploadImage(file: Express.Multer.File): Promise<UploadedImage> {
+    if (this.configError) {
+      throw new ServiceUnavailableException(this.configError);
+    }
     if (!this.target) {
       throw new ServiceUnavailableException(
         'Image storage is not configured on the server.',
@@ -147,6 +157,27 @@ export class S3UploadService {
     }
     return value;
   }
+}
+
+/**
+ * R2's S3 API host (`*.r2.cloudflarestorage.com`) only serves signed requests;
+ * links on it answer "InvalidArgument: Authorization" in a browser. Public
+ * links need the bucket's r2.dev subdomain or a custom domain.
+ */
+export function checkPublicBaseUrl(publicBaseUrl: string): string | null {
+  let host: string;
+  try {
+    host = new URL(publicBaseUrl).hostname;
+  } catch {
+    return `R2_PUBLIC_URL / AWS_S3_PUBLIC_URL is not a valid URL.`;
+  }
+  if (host.endsWith('.r2.cloudflarestorage.com')) {
+    return (
+      'R2_PUBLIC_URL points at the private R2 API endpoint. Enable public ' +
+      'access on the bucket and use its https://pub-….r2.dev URL or custom domain.'
+    );
+  }
+  return null;
 }
 
 function trimSlashes(url: string): string {

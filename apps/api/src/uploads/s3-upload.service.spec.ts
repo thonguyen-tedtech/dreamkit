@@ -132,6 +132,32 @@ describe('S3UploadService', () => {
     });
   });
 
+  describe('public URL check', () => {
+    it('refuses uploads when R2_PUBLIC_URL is the private R2 API endpoint', async () => {
+      const service = await createService({
+        ...r2Config,
+        R2_PUBLIC_URL:
+          'https://acc123.r2.cloudflarestorage.com/dreamkit-products',
+      });
+
+      await expect(service.uploadImage(await buildFile())).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('accepts the bucket r2.dev subdomain', async () => {
+      const service = await createService({
+        ...r2Config,
+        R2_PUBLIC_URL: 'https://pub-0123abcd.r2.dev',
+      });
+
+      const result = await service.uploadImage(await buildFile());
+
+      expect(result.url).toBe(`https://pub-0123abcd.r2.dev/${result.key}`);
+    });
+  });
+
   describe('AWS S3 (legacy)', () => {
     it('constructs an S3Client with region and static credentials', async () => {
       await createService(awsConfig);
