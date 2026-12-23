@@ -396,39 +396,42 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
               {order.discountCode ? ` (${order.discountCode})` : ""}
             </span>
           ) : null}
-          <select
-            value={order.status}
-            onChange={(event) => handleStatusChange(event.target.value as OrderStatus)}
-            className="h-10 rounded-card border border-border bg-background px-3 text-sm text-foreground"
-            aria-label={`Trạng thái đơn ${order.hash}`}
-          >
-            {ORDER_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {ORDER_STATUS_LABELS[status]}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:justify-end">
+            <select
+              value={order.status}
+              onChange={(event) => handleStatusChange(event.target.value as OrderStatus)}
+              className="h-10 min-w-36 flex-1 rounded-card border border-border bg-background px-3 text-sm text-foreground sm:flex-none"
+              aria-label={`Trạng thái đơn ${order.hash}`}
+            >
+              {ORDER_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {ORDER_STATUS_LABELS[status]}
+                </option>
+              ))}
+            </select>
 
-          {order.isPaid ? (
-            <button
-              type="button"
-              onClick={() => void togglePaid()}
-              disabled={isMarkingPaid}
-              className="text-xs text-muted underline-offset-4 hover:cursor-pointer hover:text-foreground hover:underline disabled:opacity-50"
-            >
-              Huỷ xác nhận thanh toán
-            </button>
-          ) : order.status !== "cancelled" ? (
-            <button
-              type="button"
-              onClick={() => void togglePaid()}
-              disabled={isMarkingPaid}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-card bg-forest px-4 text-xs font-medium uppercase tracking-[0.1em] text-accent-foreground transition-opacity hover:cursor-pointer hover:opacity-90 disabled:opacity-50"
-            >
-              {isMarkingPaid ? <Spinner className="size-3" /> : null}
-              Xác nhận đã nhận tiền
-            </button>
-          ) : null}
+            {order.isPaid ? (
+              <button
+                type="button"
+                onClick={() => void togglePaid()}
+                disabled={isMarkingPaid}
+                className="shrink-0 text-xs text-muted underline-offset-4 hover:cursor-pointer hover:text-foreground hover:underline disabled:opacity-50"
+              >
+                Huỷ xác nhận thanh toán
+              </button>
+            ) : order.status !== "cancelled" ? (
+              <button
+                type="button"
+                onClick={() => void togglePaid()}
+                disabled={isMarkingPaid}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-card bg-forest px-4 text-xs font-medium uppercase tracking-[0.1em] text-accent-foreground transition-opacity hover:cursor-pointer hover:opacity-90 disabled:opacity-50"
+              >
+                {isMarkingPaid ? <Spinner className="size-3" /> : null}
+                <span className="sm:hidden">Đã nhận tiền</span>
+                <span className="hidden sm:inline">Xác nhận đã nhận tiền</span>
+              </button>
+            ) : null}
+          </div>
 
           {pendingStatus ? (
             <div className="flex items-center gap-2">
