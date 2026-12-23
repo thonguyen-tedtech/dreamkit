@@ -6,43 +6,33 @@ export interface PushSubscriptionInput {
   readonly keys: { readonly p256dh: string; readonly auth: string };
 }
 
-const auth = (accessToken: string) => ({ Authorization: `Bearer ${accessToken}` });
-
-export async function fetchVapidPublicKey(accessToken: string): Promise<ApiFetchResult<string>> {
-  const result = await apiFetch<{ publicKey: string }>("/api/notifications/vapid-public-key", {
-    headers: auth(accessToken),
-  });
+export async function fetchVapidPublicKey(): Promise<ApiFetchResult<string>> {
+  const result = await apiFetch<{ publicKey: string }>("/api/notifications/vapid-public-key");
   return result.ok ? { ok: true, data: result.data.publicKey } : result;
 }
 
 export function savePushSubscriptionApi(
-  accessToken: string,
   subscription: PushSubscriptionInput,
 ): Promise<ApiFetchResult<void>> {
   return apiFetch<void>("/api/notifications/subscriptions", {
     method: "POST",
-    headers: auth(accessToken),
     body: JSON.stringify({ endpoint: subscription.endpoint, keys: subscription.keys }),
   });
 }
 
 export function deletePushSubscriptionApi(
-  accessToken: string,
   endpoint: string,
 ): Promise<ApiFetchResult<void>> {
   return apiFetch<void>("/api/notifications/subscriptions", {
     method: "DELETE",
-    headers: auth(accessToken),
     body: JSON.stringify({ endpoint }),
   });
 }
 
 export async function sendTestNotificationApi(
-  accessToken: string,
 ): Promise<ApiFetchResult<number>> {
   const result = await apiFetch<{ delivered: number }>("/api/notifications/test", {
     method: "POST",
-    headers: auth(accessToken),
   });
   return result.ok ? { ok: true, data: result.data.delivered } : result;
 }

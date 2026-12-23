@@ -13,10 +13,9 @@ export type SignInResult =
 
 export interface AuthContextValue {
   readonly user: AuthUser | null;
-  readonly accessToken: string | null;
   readonly isAuthenticated: boolean;
   readonly isAdmin: boolean;
-  /** True until the stored session has been checked against the API. */
+  /** True until the session cookie has been checked against the API. */
   readonly isLoading: boolean;
   /** Signs in with email/password. Only admin accounts are accepted. */
   readonly signIn: (values: LoginValues) => Promise<SignInResult>;

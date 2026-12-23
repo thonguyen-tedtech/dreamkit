@@ -154,21 +154,15 @@ export interface OrderMutationFailure {
 
 export type OrderMutationResult = OrderMutationSuccess | OrderMutationFailure;
 
-function authHeaders(accessToken: string): HeadersInit {
-  return { Authorization: `Bearer ${accessToken}` };
-}
-
 /**
- * Creates an order. Pass an access token to link it to the signed-in account;
- * without one it's a guest order and `name`/`phone` are required.
+ * Creates an order. With a session cookie (admin) it's linked to that
+ * account; without one it's a guest order and `name`/`phone` are required.
  */
 export async function createOrderApi(
   input: CreateOrderInput,
-  accessToken?: string,
 ): Promise<OrderMutationResult> {
   const result = await apiFetch<ApiOrder>("/api/orders", {
     method: "POST",
-    headers: accessToken ? authHeaders(accessToken) : undefined,
     body: JSON.stringify(input),
   });
 
@@ -204,11 +198,10 @@ export interface FetchOrdersFailure {
 
 export type FetchOrdersResult = FetchOrdersSuccess | FetchOrdersFailure;
 
-/** Lists orders for the signed-in account (every order if admin). Requires a bearer token. */
-export async function fetchOrdersApi(accessToken: string): Promise<FetchOrdersResult> {
+/** Lists orders for the signed-in account (every order if admin). Requires the session cookie. */
+export async function fetchOrdersApi(): Promise<FetchOrdersResult> {
   const result = await apiFetch<readonly ApiOrder[]>("/api/orders", {
     method: "GET",
-    headers: authHeaders(accessToken),
   });
 
   if (!result.ok) {
@@ -228,13 +221,11 @@ export interface UpdateOrderInput {
 
 /** Updates an order's status/payment fields. Admin only. */
 export async function updateOrderApi(
-  accessToken: string,
   id: string,
   input: UpdateOrderInput,
 ): Promise<OrderMutationResult> {
   const result = await apiFetch<ApiOrder>(`/api/orders/${id}`, {
     method: "PATCH",
-    headers: authHeaders(accessToken),
     body: JSON.stringify(input),
   });
 
@@ -259,12 +250,10 @@ export type DeleteOrderResult = DeleteOrderSuccess | DeleteOrderFailure;
 
 /** Deletes an order. Admin only. */
 export async function deleteOrderApi(
-  accessToken: string,
   id: string,
 ): Promise<DeleteOrderResult> {
   const result = await apiFetch<undefined>(`/api/orders/${id}`, {
     method: "DELETE",
-    headers: authHeaders(accessToken),
   });
 
   if (!result.ok) {

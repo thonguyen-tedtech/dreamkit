@@ -54,7 +54,7 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
       json: async () => ({ data: [API_DISCOUNT_CODE] }),
     });
 
-    const result = await fetchDiscountCodesApi("token-123");
+    const result = await fetchDiscountCodesApi();
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -65,7 +65,8 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
       "/api/discount-codes",
       expect.objectContaining({
         method: "GET",
-        headers: expect.objectContaining({ Authorization: "Bearer token-123" }),
+        credentials: "same-origin",
+        headers: expect.objectContaining({ "X-Requested-With": "dreamkit" }),
       }),
     );
   });
@@ -79,7 +80,7 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
       json: async () => ({ message: "Admin role required" }),
     });
 
-    const result = await fetchDiscountCodesApi("token-123");
+    const result = await fetchDiscountCodesApi();
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -95,7 +96,7 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
       json: async () => API_DISCOUNT_CODE,
     });
 
-    const result = await createDiscountCodeApi("token-123", {
+    const result = await createDiscountCodeApi({
       code: "SUMMER20",
       discountType: "percentage",
       value: 20,
@@ -121,7 +122,7 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
       json: async () => ({ message: "Mã giảm giá đã tồn tại" }),
     });
 
-    const result = await createDiscountCodeApi("token-123", {
+    const result = await createDiscountCodeApi({
       code: "SUMMER20",
       discountType: "percentage",
       value: 20,
@@ -142,7 +143,7 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
       json: async () => ({ ...API_DISCOUNT_CODE, value: 30 }),
     });
 
-    const result = await updateDiscountCodeApi("token-123", API_DISCOUNT_CODE.id, {
+    const result = await updateDiscountCodeApi(API_DISCOUNT_CODE.id, {
       value: 30,
     });
 
@@ -163,7 +164,7 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockResolvedValue({ ok: true, status: 204 });
 
-    const result = await deleteDiscountCodeApi("token-123", API_DISCOUNT_CODE.id);
+    const result = await deleteDiscountCodeApi(API_DISCOUNT_CODE.id);
 
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -181,7 +182,7 @@ describe("fetchDiscountCodesApi / createDiscountCodeApi / updateDiscountCodeApi 
       json: async () => ({ message: "Không tìm thấy mã giảm giá" }),
     });
 
-    const result = await deleteDiscountCodeApi("token-123", "missing-id");
+    const result = await deleteDiscountCodeApi("missing-id");
 
     expect(result.ok).toBe(false);
     if (!result.ok) {

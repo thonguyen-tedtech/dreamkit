@@ -31,9 +31,12 @@ export interface RegisterApiResponse {
   readonly email: string;
 }
 
+/**
+ * A signed-in user. The token itself never reaches page scripts: the API sets
+ * it as an HttpOnly cookie, and the browser sends it with every request.
+ */
 export interface AuthSession {
   readonly user: AuthUser;
-  readonly accessToken: string;
 }
 
 export type AuthErrorCode =
@@ -134,10 +137,7 @@ export async function loginApi(values: LoginValues): Promise<AuthResult> {
   const data = result.data as LoginApiResponse;
   return {
     ok: true,
-    session: {
-      user: mapApiUserToAuthUser(data.user),
-      accessToken: data.accessToken,
-    },
+    session: { user: mapApiUserToAuthUser(data.user) },
   };
 }
 
@@ -190,16 +190,9 @@ export async function logoutApi(): Promise<void> {
   await apiFetch<void>("/api/auth/logout", { method: "POST" });
 }
 
-/** Loads the current user profile using a stored access token. */
-export async function getMeApi(
-  accessToken: string,
-): Promise<{ ok: true; user: AuthUser } | { ok: false }> {
-  const result = await apiFetch<ApiUser>("/api/users/me", {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
+/** Loads the signed-in user from the session cookie. */
+export async function getMeApi(): Promise<{ ok: true; user: AuthUser } | { ok: false }> {
+  const result = await apiFetch<ApiUser>("/api/users/me", { method: "GET" });
 
   if (!result.ok) {
     return { ok: false };

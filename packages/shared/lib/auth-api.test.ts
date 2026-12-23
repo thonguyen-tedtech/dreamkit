@@ -49,7 +49,8 @@ describe("loginApi", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok && !result.mfaRequired) {
-      expect(result.session.accessToken).toBe("jwt-token");
+      // The token stays in the API's HttpOnly cookie, never in page state.
+      expect(result.session).not.toHaveProperty("accessToken");
       expect(result.session.user.role).toBe("customer");
     }
   });

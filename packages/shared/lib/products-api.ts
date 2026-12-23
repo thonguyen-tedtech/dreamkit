@@ -173,10 +173,6 @@ export interface DeleteProductFailure {
 
 export type DeleteProductResult = DeleteProductSuccess | DeleteProductFailure;
 
-function authHeaders(accessToken: string): HeadersInit {
-  return { Authorization: `Bearer ${accessToken}` };
-}
-
 function mutationFailure(
   status: number,
   message: string,
@@ -186,12 +182,10 @@ function mutationFailure(
 
 /** Creates a product. Admin only. */
 export async function createProductApi(
-  accessToken: string,
   input: ProductInput,
 ): Promise<ProductMutationResult> {
   const result = await apiFetch<ApiProduct>("/api/products", {
     method: "POST",
-    headers: authHeaders(accessToken),
     body: JSON.stringify(input),
   });
 
@@ -209,13 +203,11 @@ export async function createProductApi(
 
 /** Updates a product. Admin only. */
 export async function updateProductApi(
-  accessToken: string,
   id: string,
   input: Partial<ProductInput>,
 ): Promise<ProductMutationResult> {
   const result = await apiFetch<ApiProduct>(`/api/products/${id}`, {
     method: "PATCH",
-    headers: authHeaders(accessToken),
     body: JSON.stringify(input),
   });
 
@@ -233,12 +225,10 @@ export async function updateProductApi(
 
 /** Deletes a product. Admin only. */
 export async function deleteProductApi(
-  accessToken: string,
   id: string,
 ): Promise<DeleteProductResult> {
   const result = await apiFetch<undefined>(`/api/products/${id}`, {
     method: "DELETE",
-    headers: authHeaders(accessToken),
   });
 
   if (!result.ok) {

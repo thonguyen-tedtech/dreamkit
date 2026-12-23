@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { StoreProvider } from "@dreamkit/shared/components/store/store-provider";
 import { useAuth } from "@/components/auth/auth-context";
 
-/** Store (products + all orders) authorised with the signed-in admin's token. */
+/** Store (products + all orders) for the signed-in admin (session cookie). */
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
-  const { accessToken } = useAuth();
-  return <StoreProvider accessToken={accessToken}>{children}</StoreProvider>;
+  const { isAuthenticated } = useAuth();
+  return <StoreProvider isAuthenticated={isAuthenticated}>{children}</StoreProvider>;
 }

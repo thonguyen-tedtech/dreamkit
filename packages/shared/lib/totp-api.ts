@@ -28,8 +28,6 @@ export type TotpResult<T> =
 /** The password step is only valid for 5 minutes. */
 export const SIGN_IN_EXPIRED = "Phiên đăng nhập đã hết hạn. Vui lòng nhập lại mật khẩu.";
 
-const auth = (accessToken: string) => ({ Authorization: `Bearer ${accessToken}` });
-
 const MESSAGES: Readonly<Record<number, string>> = {
   0: "Không thể kết nối máy chủ. Vui lòng thử lại sau.",
   400: "Mã không đúng. Kiểm tra lại mã trong ứng dụng xác thực.",
@@ -67,7 +65,7 @@ export async function loginTotpApi(
   if (!result.ok) return result;
   return {
     ok: true,
-    data: { user: mapApiUserToAuthUser(result.data.user), accessToken: result.data.accessToken },
+    data: { user: mapApiUserToAuthUser(result.data.user) },
   };
 }
 
@@ -98,40 +96,35 @@ export async function resetTotpApi(token: string): Promise<TotpResult<{ email: s
   );
 }
 
-export async function getTotpStatusApi(accessToken: string): Promise<TotpResult<TotpStatus>> {
-  return localize(await apiFetch<TotpStatus>("/api/auth/totp", { headers: auth(accessToken) }));
+export async function getTotpStatusApi(): Promise<TotpResult<TotpStatus>> {
+  return localize(await apiFetch<TotpStatus>("/api/auth/totp"));
 }
 
-export async function startTotpSetupApi(accessToken: string): Promise<TotpResult<TotpSetup>> {
+export async function startTotpSetupApi(): Promise<TotpResult<TotpSetup>> {
   return localize(
     await apiFetch<TotpSetup>("/api/auth/totp/setup", {
       method: "POST",
-      headers: auth(accessToken),
     }),
   );
 }
 
 export async function enableTotpApi(
-  accessToken: string,
   code: string,
 ): Promise<TotpResult<void>> {
   return localize(
     await apiFetch<void>("/api/auth/totp/enable", {
       method: "POST",
-      headers: auth(accessToken),
       body: JSON.stringify({ code: code.replace(/\s/g, "") }),
     }),
   );
 }
 
 export async function disableTotpApi(
-  accessToken: string,
   code: string,
 ): Promise<TotpResult<void>> {
   return localize(
     await apiFetch<void>("/api/auth/totp/disable", {
       method: "POST",
-      headers: auth(accessToken),
       body: JSON.stringify({ code: code.replace(/\s/g, "") }),
     }),
   );

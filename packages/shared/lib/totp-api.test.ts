@@ -29,7 +29,7 @@ describe("totp-api", () => {
 
     expect(result).toEqual({
       ok: true,
-      data: { accessToken: "jwt", user: expect.objectContaining({ id: "u1", role: "admin" }) },
+      data: { user: expect.objectContaining({ id: "u1", role: "admin" }) },
     });
     expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/login/totp");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ mfaToken: "mfa.token.x", code: "123456" });
@@ -57,11 +57,12 @@ describe("totp-api", () => {
     expect(await resetTotpApi("x")).toMatchObject({ message: expect.stringContaining("hết hạn") });
   });
 
-  it("sends the admin token when enabling", async () => {
+  it("sends the CSRF header with the session cookie when enabling", async () => {
     const fetchMock = respond(204, undefined);
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await enableTotpApi("tok", "654321")).toEqual({ ok: true, data: undefined });
-    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
+    expect(await enableTotpApi("654321")).toEqual({ ok: true, data: undefined });
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("same-origin");
+    expect(fetchMock.mock.calls[0][1].headers["X-Requested-With"]).toBe("dreamkit");
   });
 });

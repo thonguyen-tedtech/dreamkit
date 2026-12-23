@@ -94,17 +94,11 @@ export function mapApiDiscountCodeToDiscountCode(
   };
 }
 
-function authHeaders(accessToken: string): HeadersInit {
-  return { Authorization: `Bearer ${accessToken}` };
-}
-
 /** Lists all discount codes. Admin only. */
 export async function fetchDiscountCodesApi(
-  accessToken: string,
 ): Promise<FetchDiscountCodesResult> {
   const result = await apiFetch<DiscountCodesListResponse>("/api/discount-codes", {
     method: "GET",
-    headers: authHeaders(accessToken),
   });
 
   if (!result.ok) {
@@ -119,12 +113,10 @@ export async function fetchDiscountCodesApi(
 
 /** Creates a discount code. Admin only. */
 export async function createDiscountCodeApi(
-  accessToken: string,
   input: DiscountCodeInput,
 ): Promise<DiscountCodeMutationResult> {
   const result = await apiFetch<ApiDiscountCode>("/api/discount-codes", {
     method: "POST",
-    headers: authHeaders(accessToken),
     body: JSON.stringify(input),
   });
 
@@ -137,13 +129,11 @@ export async function createDiscountCodeApi(
 
 /** Updates a discount code. Admin only. */
 export async function updateDiscountCodeApi(
-  accessToken: string,
   id: string,
   input: Partial<DiscountCodeInput>,
 ): Promise<DiscountCodeMutationResult> {
   const result = await apiFetch<ApiDiscountCode>(`/api/discount-codes/${id}`, {
     method: "PATCH",
-    headers: authHeaders(accessToken),
     body: JSON.stringify(input),
   });
 
@@ -186,12 +176,10 @@ export async function validateDiscountCodeApi(
 
 /** Deletes a discount code. Admin only. */
 export async function deleteDiscountCodeApi(
-  accessToken: string,
   id: string,
 ): Promise<DeleteDiscountCodeResult> {
   const result = await apiFetch<undefined>(`/api/discount-codes/${id}`, {
     method: "DELETE",
-    headers: authHeaders(accessToken),
   });
 
   if (!result.ok) {

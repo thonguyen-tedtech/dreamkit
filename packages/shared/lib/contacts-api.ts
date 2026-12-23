@@ -89,13 +89,8 @@ export function mapApiContactToContact(apiContact: ApiContact): Contact {
   };
 }
 
-function authHeaders(accessToken: string): HeadersInit {
-  return { Authorization: `Bearer ${accessToken}` };
-}
-
 /** Lists contact submissions, newest first. Admin only. */
 export async function fetchContactsApi(
-  accessToken: string,
   page = 1,
   limit = 100,
 ): Promise<FetchContactsResult> {
@@ -103,7 +98,6 @@ export async function fetchContactsApi(
     `/api/contacts?page=${page}&limit=${limit}`,
     {
       method: "GET",
-      headers: authHeaders(accessToken),
     },
   );
 
@@ -136,13 +130,11 @@ export async function submitContactApi(
 
 /** Updates a contact message's read status. Admin only. */
 export async function updateContactStatusApi(
-  accessToken: string,
   id: string,
   status: ContactStatus,
 ): Promise<ContactMutationResult> {
   const result = await apiFetch<ApiContact>(`/api/contacts/${id}/status`, {
     method: "PATCH",
-    headers: authHeaders(accessToken),
     body: JSON.stringify({ status }),
   });
 

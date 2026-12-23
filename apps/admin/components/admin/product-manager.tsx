@@ -77,7 +77,7 @@ function toInput(product: Product): ProductInput {
 }
 
 export function ProductManager() {
-  const { accessToken } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
   const { products, refreshProducts } = useStore();
   const [draft, setDraft] = useState<Product>(EMPTY_PRODUCT);
@@ -231,7 +231,7 @@ export function ProductManager() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!accessToken) {
+    if (!isAuthenticated) {
       showToast("Bạn cần đăng nhập với quyền quản trị để thực hiện thao tác này.", "error");
       return;
     }
@@ -245,8 +245,8 @@ export function ProductManager() {
     setIsSubmitting(true);
     const input = toInput(draft);
     const result = originalId
-      ? await updateProductApi(accessToken, originalId, input)
-      : await createProductApi(accessToken, input);
+      ? await updateProductApi(originalId, input)
+      : await createProductApi(input);
     setIsSubmitting(false);
 
     if (!result.ok) {
@@ -260,7 +260,7 @@ export function ProductManager() {
   }
 
   async function handleDelete(product: Product) {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       showToast("Bạn cần đăng nhập với quyền quản trị để thực hiện thao tác này.", "error");
       return;
     }
@@ -270,7 +270,7 @@ export function ProductManager() {
     }
 
     setPendingId(product.id);
-    const result = await deleteProductApi(accessToken, product.id);
+    const result = await deleteProductApi(product.id);
     setPendingId(null);
 
     if (!result.ok) {
@@ -286,13 +286,13 @@ export function ProductManager() {
   }
 
   async function handleTogglePreOrder(product: Product) {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       showToast("Bạn cần đăng nhập với quyền quản trị để thực hiện thao tác này.", "error");
       return;
     }
 
     setTogglingId(product.id);
-    const result = await updateProductApi(accessToken, product.id, {
+    const result = await updateProductApi(product.id, {
       isPreOrder: !product.isPreOrder,
     });
     setTogglingId(null);

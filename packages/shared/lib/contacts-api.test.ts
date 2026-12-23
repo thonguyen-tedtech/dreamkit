@@ -48,7 +48,7 @@ describe("fetchContactsApi / updateContactStatusApi", () => {
       }),
     });
 
-    const result = await fetchContactsApi("token-123");
+    const result = await fetchContactsApi();
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -60,7 +60,8 @@ describe("fetchContactsApi / updateContactStatusApi", () => {
       "/api/contacts?page=1&limit=100",
       expect.objectContaining({
         method: "GET",
-        headers: expect.objectContaining({ Authorization: "Bearer token-123" }),
+        credentials: "same-origin",
+        headers: expect.objectContaining({ "X-Requested-With": "dreamkit" }),
       }),
     );
   });
@@ -74,7 +75,7 @@ describe("fetchContactsApi / updateContactStatusApi", () => {
       json: async () => ({ message: "Admin role required" }),
     });
 
-    const result = await fetchContactsApi("token-123");
+    const result = await fetchContactsApi();
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -90,7 +91,7 @@ describe("fetchContactsApi / updateContactStatusApi", () => {
       json: async () => ({ ...API_CONTACT, status: "read" }),
     });
 
-    const result = await updateContactStatusApi("token-123", API_CONTACT.id, "read");
+    const result = await updateContactStatusApi(API_CONTACT.id, "read");
 
     expect(result.ok).toBe(true);
     if (result.ok) {

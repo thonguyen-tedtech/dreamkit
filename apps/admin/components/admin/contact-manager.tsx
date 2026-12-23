@@ -10,25 +10,25 @@ import { cn } from "@dreamkit/shared/lib/cn";
 import type { Contact } from "@dreamkit/shared/lib/types";
 
 export function ContactManager() {
-  const { accessToken } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
   const [contacts, setContacts] = useState<readonly Contact[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const loadContacts = useCallback(async () => {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       return;
     }
     setIsLoading(true);
-    const result = await fetchContactsApi(accessToken);
+    const result = await fetchContactsApi();
     if (result.ok) {
       setContacts(result.contacts);
     } else {
       showToast(result.message, "error");
     }
     setIsLoading(false);
-  }, [accessToken, showToast]);
+  }, [isAuthenticated, showToast]);
 
   useEffect(() => {
     void loadContacts();
@@ -48,11 +48,11 @@ export function ContactManager() {
   );
 
   async function handleMarkAsRead(id: string) {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       return;
     }
     setPendingId(id);
-    const result = await updateContactStatusApi(accessToken, id, "read");
+    const result = await updateContactStatusApi(id, "read");
     if (result.ok) {
       setContacts((current) =>
         current.map((entry) => (entry.id === id ? result.contact : entry)),

@@ -209,7 +209,7 @@ describe("fetchOrdersApi", () => {
       json: async () => [API_ORDER],
     });
 
-    const result = await fetchOrdersApi("token");
+    const result = await fetchOrdersApi();
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -218,7 +218,8 @@ describe("fetchOrdersApi", () => {
     }
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token");
+    expect(init.credentials).toBe("same-origin");
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 });
 

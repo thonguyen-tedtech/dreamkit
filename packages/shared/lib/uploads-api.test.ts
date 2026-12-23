@@ -27,13 +27,15 @@ describe("uploadImageApi", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await uploadImageApi("token", file());
+    const result = await uploadImageApi(file());
 
     expect(result).toEqual({ ok: true, key: "uploads/x.webp", url: "https://img.example/uploads/x.webp" });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/uploads/image");
     expect(init.body).toBeInstanceOf(FormData);
-    expect(init.headers).toEqual({ Authorization: "Bearer token" });
+    // No JSON content type: the browser sets the multipart boundary.
+    expect(init.headers).toEqual({ "X-Requested-With": "dreamkit" });
+    expect(init.credentials).toBe("same-origin");
   });
 
   it("surfaces the API error message", async () => {
@@ -47,7 +49,7 @@ describe("uploadImageApi", () => {
       }),
     );
 
-    expect(await uploadImageApi("token", file())).toEqual({
+    expect(await uploadImageApi(file())).toEqual({
       ok: false,
       status: 503,
       message: "Image storage is not configured on the server.",
@@ -58,7 +60,7 @@ describe("uploadImageApi", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await uploadImageApi("token", file("text/plain"));
+    const result = await uploadImageApi(file("text/plain"));
 
     expect(result.ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();

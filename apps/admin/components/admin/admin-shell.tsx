@@ -17,11 +17,12 @@ interface AdminShellProps {
 
 export function AdminShell({ children }: AdminShellProps) {
   const router = useRouter();
-  const { user, logout, accessToken } = useAuth();
+  const { user, logout } = useAuth();
 
-  function handleLogout() {
-    // Stop pushes to this device once nobody is signed in on it.
-    void disablePush(accessToken).catch(() => undefined);
+  async function handleLogout() {
+    // Stop pushes to this device once nobody is signed in on it. Done before
+    // logout, while the session cookie still authorises the API call.
+    await disablePush().catch(() => undefined);
     logout();
     router.replace("/login/");
   }

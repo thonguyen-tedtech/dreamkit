@@ -16,20 +16,21 @@ describe("notifications-api", () => {
     expect(Array.from(urlBase64ToUint8Array("AQID-_8"))).toEqual([1, 2, 3, 251, 255]);
   });
 
-  it("fetches the VAPID public key with the admin token", async () => {
+  it("fetches the VAPID public key with the session cookie", async () => {
     const fetchMock = ok({ publicKey: "BKey" });
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await fetchVapidPublicKey("tok")).toEqual({ ok: true, data: "BKey" });
+    expect(await fetchVapidPublicKey()).toEqual({ ok: true, data: "BKey" });
     expect(fetchMock.mock.calls[0][0]).toBe("/api/notifications/vapid-public-key");
-    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("same-origin");
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
   });
 
   it("saves only endpoint and keys of the browser subscription", async () => {
     const fetchMock = ok(undefined, 204);
     vi.stubGlobal("fetch", fetchMock);
 
-    await savePushSubscriptionApi("tok", {
+    await savePushSubscriptionApi({
       endpoint: "https://push.example/1",
       keys: { p256dh: "p", auth: "a" },
       expirationTime: null,
@@ -47,7 +48,7 @@ describe("notifications-api", () => {
     const fetchMock = ok(undefined, 204);
     vi.stubGlobal("fetch", fetchMock);
 
-    await deletePushSubscriptionApi("tok", "https://push.example/1");
+    await deletePushSubscriptionApi("https://push.example/1");
 
     expect(fetchMock.mock.calls[0][1].method).toBe("DELETE");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ endpoint: "https://push.example/1" });

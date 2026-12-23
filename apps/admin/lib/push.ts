@@ -43,13 +43,13 @@ export async function getPushState(): Promise<PushState> {
 }
 
 /** Asks for permission, subscribes this browser and registers it with the API. */
-export async function enablePush(accessToken: string): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function enablePush(): Promise<{ ok: true } | { ok: false; message: string }> {
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
     return { ok: false, message: "Bạn cần cho phép thông báo trong trình duyệt." };
   }
 
-  const key = await fetchVapidPublicKey(accessToken);
+  const key = await fetchVapidPublicKey();
   if (!key.ok) {
     return { ok: false, message: key.message };
   }
@@ -65,14 +65,13 @@ export async function enablePush(accessToken: string): Promise<{ ok: true } | { 
   }
 
   const saved = await savePushSubscriptionApi(
-    accessToken,
     subscription.toJSON() as unknown as PushSubscriptionInput,
   );
   return saved.ok ? { ok: true } : { ok: false, message: saved.message };
 }
 
-/** Unsubscribes this browser and forgets it on the API (best effort). */
-export async function disablePush(accessToken: string | null): Promise<void> {
+/** Unsubscribes this browser and forgets it on the API (best effort; needs the session cookie). */
+export async function disablePush(): Promise<void> {
   if (!isSupported()) {
     return;
   }
@@ -81,8 +80,6 @@ export async function disablePush(accessToken: string | null): Promise<void> {
   if (!subscription) {
     return;
   }
-  if (accessToken) {
-    await deletePushSubscriptionApi(accessToken, subscription.endpoint);
-  }
+  await deletePushSubscriptionApi(subscription.endpoint);
   await subscription.unsubscribe();
 }

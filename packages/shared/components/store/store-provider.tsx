@@ -16,16 +16,17 @@ import { StoreContext, type StoreContextValue } from "./store-context";
 
 /**
  * Central client store for the backend-hosted product catalogue and orders.
- * Listing and managing orders needs an access token (the admin app passes the
- * signed-in admin's); without one the order list stays empty and new orders
- * are placed as guest orders.
+ * Listing and managing orders needs a signed-in admin (the browser sends the
+ * API's HttpOnly session cookie); otherwise the order list stays empty and new
+ * orders are placed as guest orders.
  */
 interface StoreProviderProps {
   readonly children: ReactNode;
-  readonly accessToken?: string | null;
+  /** True for a signed-in admin (session cookie): loads and edits all orders. */
+  readonly isAuthenticated?: boolean;
 }
 
-export function StoreProvider({ children, accessToken = null }: StoreProviderProps) {
+export function StoreProvider({ children, isAuthenticated = false }: StoreProviderProps) {
   const { showToast } = useToast();
   const [products, setProducts] = useState<readonly Product[]>([]);
   const [orders, setOrders] = useState<readonly Order[]>([]);
@@ -48,13 +49,13 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
   }, [showToast]);
 
   const refreshOrders = useCallback(async () => {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       setOrders([]);
       setOrdersError(null);
       return;
     }
 
-    const result = await fetchOrdersApi(accessToken);
+    const result = await fetchOrdersApi();
     if (result.ok) {
       setOrders(result.orders);
       setOrdersError(null);
@@ -63,7 +64,7 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
 
     setOrders([]);
     setOrdersError(result.message);
-  }, [accessToken]);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +89,7 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
 
   const createOrderAction = useCallback(
     async (input: CreateOrderInput): Promise<Order | null> => {
-      const result = await createOrderApi(input, accessToken ?? undefined);
+      const result = await createOrderApi(input);
       if (!result.ok) {
         showToast(result.message, "error");
         return null;
@@ -96,15 +97,15 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
       setOrders((current) => [result.order, ...current]);
       return result.order;
     },
-    [accessToken, showToast],
+    [isAuthenticated, showToast],
   );
 
   const updateOrderStatusAction = useCallback(
     async (id: string, status: OrderStatus, trackingNumber?: string) => {
-      if (!accessToken) {
+      if (!isAuthenticated) {
         return;
       }
-      const result = await updateOrderApi(accessToken, id, { status, trackingNumber });
+      const result = await updateOrderApi(id, { status, trackingNumber });
       if (!result.ok) {
         showToast(result.message, "error");
         return;
@@ -112,15 +113,15 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
       const updated = result.order;
       setOrders((current) => current.map((order) => (order.id === id ? updated : order)));
     },
-    [accessToken, showToast],
+    [isAuthenticated, showToast],
   );
 
   const setOrderPaidAction = useCallback(
     async (id: string, isPaid: boolean) => {
-      if (!accessToken) {
+      if (!isAuthenticated) {
         return false;
       }
-      const result = await updateOrderApi(accessToken, id, { isPaid });
+      const result = await updateOrderApi(id, { isPaid });
       if (!result.ok) {
         showToast(result.message, "error");
         return false;
@@ -129,22 +130,22 @@ export function StoreProvider({ children, accessToken = null }: StoreProviderPro
       setOrders((current) => current.map((order) => (order.id === id ? updated : order)));
       return true;
     },
-    [accessToken, showToast],
+    [isAuthenticated, showToast],
   );
 
   const deleteOrderAction = useCallback(
     async (id: string) => {
-      if (!accessToken) {
+      if (!isAuthenticated) {
         return;
       }
-      const result = await deleteOrderApi(accessToken, id);
+      const result = await deleteOrderApi(id);
       if (!result.ok) {
         showToast(result.message, "error");
         return;
       }
       setOrders((current) => current.filter((order) => order.id !== id));
     },
-    [accessToken, showToast],
+    [isAuthenticated, showToast],
   );
 
   const value = useMemo<StoreContextValue>(

@@ -7,8 +7,7 @@ import { loginTotpApi } from "@dreamkit/shared/lib/totp-api";
 import {
   clearSessionCookie,
   isAdmin,
-  parseSession,
-  SESSION_STORAGE_KEY,
+  LEGACY_SESSION_STORAGE_KEY,
   writeSessionCookie,
 } from "@dreamkit/shared/lib/auth";
 import type { AuthUser } from "@dreamkit/shared/lib/types";
@@ -16,65 +15,46 @@ import { AuthContext, type AuthContextValue, type SignInResult } from "./auth-co
 
 const NOT_ADMIN_MESSAGE = "Tài khoản này không có quyền quản trị.";
 
-function readStoredSession(): AuthSession | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
+/** Older builds stored the token in localStorage; never leave it there. */
+function forgetLegacyStoredSession() {
   try {
-    const stored = window.localStorage.getItem(SESSION_STORAGE_KEY);
-    return stored ? parseSession(JSON.parse(stored)) : null;
+    window.localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
   } catch {
-    return null;
+    // Storage unavailable: nothing to clear.
   }
 }
 
 /**
- * Admin session: restores a stored session on load (re-validated against
- * `GET /users/me`), and signs in with email/password. Non-admin accounts are
- * rejected at sign-in so only admins ever hold a session in this app.
+ * Admin session. The token is an HttpOnly cookie set by the API, so no page
+ * script can read it; this provider only tracks who is signed in, restoring
+ * that on load from `GET /users/me`. Non-admin accounts are rejected at
+ * sign-in so only admins ever hold a session in this app.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const persistSession = useCallback((session: AuthSession | null) => {
     setUser(session?.user ?? null);
-    setAccessToken(session?.accessToken ?? null);
-
-    try {
-      if (session) {
-        window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-        writeSessionCookie(session.user);
-      } else {
-        window.localStorage.removeItem(SESSION_STORAGE_KEY);
-        clearSessionCookie();
-      }
-    } catch {
-      // Ignore storage failures.
+    forgetLegacyStoredSession();
+    if (session) {
+      writeSessionCookie(session.user);
+    } else {
+      clearSessionCookie();
     }
   }, []);
 
   useEffect(() => {
     let cancelled = false;
+    forgetLegacyStoredSession();
 
     async function restoreSession() {
-      const stored = readStoredSession();
-      if (!stored) {
-        clearSessionCookie();
-        setIsLoading(false);
-        return;
-      }
-
-      const me = await getMeApi(stored.accessToken);
+      const me = await getMeApi();
       if (cancelled) {
         return;
       }
 
-      persistSession(
-        me.ok && isAdmin(me.user) ? { user: me.user, accessToken: stored.accessToken } : null,
-      );
+      persistSession(me.ok && isAdmin(me.user) ? { user: me.user } : null);
       setIsLoading(false);
     }
 
@@ -132,7 +112,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
-      accessToken,
       isAuthenticated: user !== null,
       isAdmin: isAdmin(user),
       isLoading,
@@ -140,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeTotpSignIn,
       logout,
     }),
-    [user, accessToken, isLoading, signIn, completeTotpSignIn, logout],
+    [user, isLoading, signIn, completeTotpSignIn, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

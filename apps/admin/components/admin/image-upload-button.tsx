@@ -18,7 +18,7 @@ interface ImageUploadButtonProps {
  * each public URL back to the form. Failures are reported per file.
  */
 export function ImageUploadButton({ onUploaded, className }: ImageUploadButtonProps) {
-  const { accessToken } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -27,7 +27,7 @@ export function ImageUploadButton({ onUploaded, className }: ImageUploadButtonPr
     if (!files || files.length === 0) {
       return;
     }
-    if (!accessToken) {
+    if (!isAuthenticated) {
       showToast("Bạn cần đăng nhập với quyền quản trị để tải ảnh.", "error");
       return;
     }
@@ -37,7 +37,7 @@ export function ImageUploadButton({ onUploaded, className }: ImageUploadButtonPr
     let uploaded = 0;
 
     for (const [index, file] of selected.entries()) {
-      const result = await uploadImageApi(accessToken, file);
+      const result = await uploadImageApi(file);
       if (result.ok) {
         onUploaded(result.url);
         uploaded += 1;

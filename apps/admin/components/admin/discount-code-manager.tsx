@@ -127,7 +127,7 @@ function toInput(candidate: DiscountCode): DiscountCodeInput {
 }
 
 export function DiscountCodeManager() {
-  const { accessToken } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
   const [discountCodes, setDiscountCodes] = useState<readonly DiscountCode[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -141,18 +141,18 @@ export function DiscountCodeManager() {
   const isEditing = Boolean(originalId);
 
   const loadDiscountCodes = useCallback(async () => {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       return;
     }
     setIsLoading(true);
-    const result = await fetchDiscountCodesApi(accessToken);
+    const result = await fetchDiscountCodesApi();
     if (result.ok) {
       setDiscountCodes(result.discountCodes);
     } else {
       showToast(result.message, "error");
     }
     setIsLoading(false);
-  }, [accessToken, showToast]);
+  }, [isAuthenticated, showToast]);
 
   useEffect(() => {
     void loadDiscountCodes();
@@ -189,7 +189,7 @@ export function DiscountCodeManager() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!accessToken) {
+    if (!isAuthenticated) {
       return;
     }
 
@@ -206,8 +206,8 @@ export function DiscountCodeManager() {
     setIsSubmitting(true);
     const input = toInput(candidate);
     const result = originalId
-      ? await updateDiscountCodeApi(accessToken, originalId, input)
-      : await createDiscountCodeApi(accessToken, input);
+      ? await updateDiscountCodeApi(originalId, input)
+      : await createDiscountCodeApi(input);
     setIsSubmitting(false);
 
     if (!result.ok) {
@@ -223,7 +223,7 @@ export function DiscountCodeManager() {
   }
 
   async function handleDelete(discountCode: DiscountCode) {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       return;
     }
     const confirmMessage =
@@ -236,7 +236,7 @@ export function DiscountCodeManager() {
     }
 
     setPendingId(discountCode.id);
-    const result = await deleteDiscountCodeApi(accessToken, discountCode.id);
+    const result = await deleteDiscountCodeApi(discountCode.id);
     if (result.ok) {
       setDiscountCodes((current) => deleteDiscountCodeInList(current, discountCode.id));
       showToast("Đã xoá mã giảm giá.", "success");
@@ -250,11 +250,11 @@ export function DiscountCodeManager() {
   }
 
   async function handleToggleActive(discountCode: DiscountCode) {
-    if (!accessToken) {
+    if (!isAuthenticated) {
       return;
     }
     setPendingId(discountCode.id);
-    const result = await updateDiscountCodeApi(accessToken, discountCode.id, {
+    const result = await updateDiscountCodeApi(discountCode.id, {
       isActive: !discountCode.isActive,
     });
     if (result.ok) {

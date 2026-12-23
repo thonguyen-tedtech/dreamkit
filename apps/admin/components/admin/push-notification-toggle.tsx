@@ -19,7 +19,7 @@ const STATUS_TEXT: Record<PushState, string> = {
 
 /** Header bell: turn push notifications on/off for this device and send a test. */
 export function PushNotificationToggle() {
-  const { accessToken } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,21 +60,21 @@ export function PushNotificationToggle() {
 
   const turnOn = () =>
     run(async () => {
-      if (!accessToken) return;
-      const result = await enablePush(accessToken);
+      if (!isAuthenticated) return;
+      const result = await enablePush();
       showToast(result.ok ? "Đã bật thông báo." : result.message, result.ok ? "success" : "error");
     });
 
   const turnOff = () =>
     run(async () => {
-      await disablePush(accessToken);
+      await disablePush();
       showToast("Đã tắt thông báo trên thiết bị này.", "success");
     });
 
   const sendTest = () =>
     run(async () => {
-      if (!accessToken) return;
-      const result = await sendTestNotificationApi(accessToken);
+      if (!isAuthenticated) return;
+      const result = await sendTestNotificationApi();
       if (!result.ok) showToast(result.message, "error");
       else if (result.data === 0) showToast("Chưa có thiết bị nào nhận được.", "error");
     });

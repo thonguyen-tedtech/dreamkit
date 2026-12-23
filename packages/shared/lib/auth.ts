@@ -1,37 +1,13 @@
-import type { AuthSession } from "./auth-api";
 import type { AuthUser } from "./types";
 
-export const SESSION_STORAGE_KEY = "dreamkit-session";
+/** Where older builds kept the session (token included) in localStorage. */
+export const LEGACY_SESSION_STORAGE_KEY = "dreamkit-session";
+/**
+ * Non-secret mirror of the signed-in user (id, name, role) for the admin's
+ * route guard. The real credential is the API's HttpOnly cookie.
+ */
 export const SESSION_COOKIE_KEY = "dreamkit-session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
-
-export function parseSession(value: unknown): AuthSession | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-
-  const record = value as Record<string, unknown>;
-
-  if (
-    typeof record.accessToken === "string" &&
-    typeof record.user === "object" &&
-    record.user !== null
-  ) {
-    const user = parseAuthUser(record.user);
-    if (!user) {
-      return null;
-    }
-
-    return { user, accessToken: record.accessToken };
-  }
-
-  const legacyUser = parseAuthUser(record);
-  if (!legacyUser) {
-    return null;
-  }
-
-  return null;
-}
 
 export function parseAuthUser(value: unknown): AuthUser | null {
   if (typeof value !== "object" || value === null) {

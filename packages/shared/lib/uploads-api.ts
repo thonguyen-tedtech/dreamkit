@@ -23,7 +23,7 @@ export function validateImageFile(file: File): string | null {
  * Uploads a product image (admin only). The API resizes it, re-encodes to
  * WebP, stores it in Cloudflare R2 and returns its public URL.
  */
-export async function uploadImageApi(accessToken: string, file: File): Promise<UploadImageResult> {
+export async function uploadImageApi(file: File): Promise<UploadImageResult> {
   const invalid = validateImageFile(file);
   if (invalid) {
     return { ok: false, status: 0, message: invalid };
@@ -34,7 +34,6 @@ export async function uploadImageApi(accessToken: string, file: File): Promise<U
 
   const result = await apiFetch<{ key: string; url: string }>("/api/uploads/image", {
     method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}` },
     body,
   });
 

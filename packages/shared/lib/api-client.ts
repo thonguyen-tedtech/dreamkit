@@ -45,6 +45,12 @@ export function dropNulls(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Sent on every request. The API refuses cookie-authenticated writes without
+ * it: a cross-site form can't set custom headers, so this blocks CSRF.
+ */
+export const CSRF_HEADER = { "X-Requested-With": "dreamkit" } as const;
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
@@ -52,7 +58,10 @@ export async function apiFetch<T>(
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
+      // The session lives in an HttpOnly cookie set by the API.
+      credentials: "same-origin",
       headers: {
+        ...CSRF_HEADER,
         // FormData needs the browser-generated multipart boundary header.
         ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         ...init?.headers,

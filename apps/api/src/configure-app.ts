@@ -4,6 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser = require('cookie-parser');
 import type { NextFunction, Request, Response } from 'express';
 import { resolve } from 'path';
+import { csrfGuard } from './auth/csrf.middleware';
 import { setupSwagger } from './swagger';
 
 /** Baseline headers for a JSON API (Swagger UI keeps working). */
@@ -35,6 +36,9 @@ export function configureApp(app: INestApplication): string | null {
   express.disable('x-powered-by');
   app.use(securityHeaders);
   app.use(cookieParser());
+  app.use(
+    csrfGuard(configService.get<string>('JWT_COOKIE_NAME', 'access_token')),
+  );
   app.setGlobalPrefix('api');
   express.useStaticAssets(
     resolve(configService.get<string>('UPLOADS_DIR', './public/uploads')),

@@ -20,7 +20,7 @@ type Mode = "idle" | "setup" | "disable";
 
 /** Turn the authenticator-app second factor on or off for the signed-in admin. */
 export function SecuritySettings() {
-  const { accessToken } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
   const [status, setStatus] = useState<TotpStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -32,15 +32,15 @@ export function SecuritySettings() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    if (!accessToken) return;
-    const result = await getTotpStatusApi(accessToken);
+    if (!isAuthenticated) return;
+    const result = await getTotpStatusApi();
     if (result.ok) {
       setStatus(result.data);
       setLoadError(null);
     } else {
       setLoadError(result.message);
     }
-  }, [accessToken]);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     void load();
@@ -55,10 +55,10 @@ export function SecuritySettings() {
   }
 
   async function beginSetup() {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     setBusy(true);
     setError(null);
-    const result = await startTotpSetupApi(accessToken);
+    const result = await startTotpSetupApi();
     setBusy(false);
     if (!result.ok) {
       showToast(result.message, "error");
@@ -73,11 +73,11 @@ export function SecuritySettings() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!accessToken || code.length !== 6) return;
+    if (!isAuthenticated || code.length !== 6) return;
     setBusy(true);
     setError(null);
     const result =
-      mode === "setup" ? await enableTotpApi(accessToken, code) : await disableTotpApi(accessToken, code);
+      mode === "setup" ? await enableTotpApi(code) : await disableTotpApi(code);
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
