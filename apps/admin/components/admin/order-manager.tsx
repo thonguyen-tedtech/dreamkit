@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { formatPrice } from "@dreamkit/shared/lib/products";
 import {
@@ -11,6 +11,14 @@ import {
   PRODUCT_DESIGN_MODE_LABELS,
 } from "@dreamkit/shared/lib/orders";
 import type { Order, OrderStatus } from "@dreamkit/shared/lib/types";
+import {
+  EMPTY_ORDER_FILTERS,
+  filterOrders,
+  hasActiveFilters,
+  pageNumbers,
+  paginate,
+  type OrderFilters,
+} from "@/lib/order-filters";
 import { OrderCreateForm } from "./order-create-form";
 
 /** Statuses where a shipping/tracking code is captured before the change is applied. */
@@ -21,14 +29,28 @@ const SECTION_TITLE_CLASS = "text-xs font-medium uppercase tracking-label text-m
 export function OrderManager() {
   const { orders, deleteOrder } = useStore();
   const [isCreating, setIsCreating] = useState(false);
+  const [filters, setFilters] = useState<OrderFilters>(EMPTY_ORDER_FILTERS);
+  const [page, setPage] = useState(1);
+  const listTopRef = useRef<HTMLDivElement>(null);
 
-  const sortedOrders = useMemo(
-    () =>
-      [...orders].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      ),
-    [orders],
-  );
+  const filteredOrders = useMemo(() => filterOrders(orders, filters), [orders, filters]);
+  const current = paginate(filteredOrders, page);
+  const isFiltered = hasActiveFilters(filters);
+
+  function updateFilter<K extends keyof OrderFilters>(key: K, value: OrderFilters[K]) {
+    setFilters((previous) => ({ ...previous, [key]: value }));
+    setPage(1);
+  }
+
+  function resetFilters() {
+    setFilters(EMPTY_ORDER_FILTERS);
+    setPage(1);
+  }
+
+  function goToPage(next: number) {
+    setPage(next);
+    listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function handleDelete(id: string) {
     if (window.confirm("Xoá đơn hàng này?")) {
@@ -47,32 +69,213 @@ export function OrderManager() {
         </div>
         <button
           type="button"
-          onClick={() => setIsCreating((current) => !current)}
+          onClick={() => setIsCreating(true)}
           className="rounded-card border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:cursor-pointer hover:bg-surface-strong"
         >
-          {isCreating ? "Đóng" : "+ Tạo đơn hàng"}
+          + Tạo đơn hàng
         </button>
       </div>
 
       {isCreating ? (
-        <OrderCreateForm onCreated={() => setIsCreating(false)} />
+        <OrderCreateForm onClose={() => setIsCreating(false)} onCreated={() => setIsCreating(false)} />
       ) : null}
 
-      {sortedOrders.length === 0 ? (
+      <section
+        aria-label="Bộ lọc đơn hàng"
+        className="grid scroll-mt-24 grid-cols-2 gap-3 rounded-card border border-border bg-surface p-4 lg:grid-cols-4"
+        ref={listTopRef}
+      >
+        <label className="col-span-2 flex flex-col gap-1.5">
+          <span className={FILTER_LABEL_CLASS}>Tìm kiếm</span>
+          <input
+            type="search"
+            value={filters.query}
+            onChange={(event) => updateFilter("query", event.target.value)}
+            placeholder="Mã đơn, tên, số điện thoại, email"
+            className={FILTER_INPUT_CLASS}
+          />
+        </label>
+        <FilterSelect
+          label="Trạng thái"
+          value={filters.status}
+          onChange={(value) => updateFilter("status", value as OrderFilters["status"])}
+          options={ORDER_STATUSES.map((status) => [status, ORDER_STATUS_LABELS[status]])}
+        />
+        <FilterSelect
+          label="Thanh toán"
+          value={filters.paid}
+          onChange={(value) => updateFilter("paid", value as OrderFilters["paid"])}
+          options={[
+            ["unpaid", "Chưa thanh toán"],
+            ["paid", "Đã thanh toán"],
+          ]}
+        />
+        <FilterSelect
+          label="Hình thức"
+          value={filters.paymentMethod}
+          onChange={(value) => updateFilter("paymentMethod", value as OrderFilters["paymentMethod"])}
+          options={Object.entries(PAYMENT_METHOD_LABELS)}
+        />
+        <FilterSelect
+          label="Quy mô"
+          value={filters.orderType}
+          onChange={(value) => updateFilter("orderType", value as OrderFilters["orderType"])}
+          options={Object.entries(ORDER_TYPE_LABELS)}
+        />
+        <label className="flex min-w-0 flex-col gap-1.5">
+          <span className={FILTER_LABEL_CLASS}>Từ ngày</span>
+          <input
+            type="date"
+            value={filters.from}
+            max={filters.to || undefined}
+            onChange={(event) => updateFilter("from", event.target.value)}
+            className={FILTER_INPUT_CLASS}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1.5">
+          <span className={FILTER_LABEL_CLASS}>Đến ngày</span>
+          <input
+            type="date"
+            value={filters.to}
+            min={filters.from || undefined}
+            onChange={(event) => updateFilter("to", event.target.value)}
+            className={FILTER_INPUT_CLASS}
+          />
+        </label>
+      </section>
+
+      <div className="-mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+        <p aria-live="polite">
+          {current.total === 0
+            ? "Không có đơn hàng"
+            : `Hiển thị ${current.start}–${current.end} trong ${current.total} đơn hàng`}
+          {isFiltered ? ` (lọc từ ${orders.length})` : ""}
+        </p>
+        {isFiltered ? (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="text-xs font-medium uppercase tracking-label text-foreground underline-offset-4 hover:cursor-pointer hover:underline"
+          >
+            Xoá bộ lọc
+          </button>
+        ) : null}
+      </div>
+
+      {orders.length === 0 ? (
         <div className="rounded-card border border-dashed border-border py-20 text-center">
           <p className="font-display text-2xl text-foreground">Chưa có đơn hàng</p>
           <p className="mt-2 text-sm text-muted">
             Đơn hàng sẽ xuất hiện khi khách thanh toán từ giỏ hàng.
           </p>
         </div>
+      ) : current.total === 0 ? (
+        <div className="rounded-card border border-dashed border-border py-16 text-center">
+          <p className="font-display text-2xl text-foreground">Không tìm thấy đơn hàng</p>
+          <p className="mt-2 text-sm text-muted">Thử đổi hoặc xoá bộ lọc.</p>
+        </div>
       ) : (
         <div className="flex flex-col gap-6">
-          {sortedOrders.map((order) => (
+          {current.items.map((order) => (
             <OrderRow key={order.id} order={order} onDelete={handleDelete} />
           ))}
         </div>
       )}
+
+      {current.pageCount > 1 ? (
+        <Pagination page={current.page} pageCount={current.pageCount} onChange={goToPage} />
+      ) : null}
     </div>
+  );
+}
+
+const FILTER_LABEL_CLASS = "text-xs font-medium uppercase tracking-label text-muted";
+const FILTER_INPUT_CLASS =
+  "h-10 w-full min-w-0 rounded-card border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-foreground";
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly options: readonly (readonly [string, string])[];
+}) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className={FILTER_LABEL_CLASS}>{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={FILTER_INPUT_CLASS}
+      >
+        <option value="all">Tất cả</option>
+        {options.map(([optionValue, optionLabel]) => (
+          <option key={optionValue} value={optionValue}>
+            {optionLabel}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Pagination({
+  page,
+  pageCount,
+  onChange,
+}: {
+  readonly page: number;
+  readonly pageCount: number;
+  readonly onChange: (page: number) => void;
+}) {
+  const buttonClass =
+    "grid h-9 min-w-9 place-items-center rounded-card border px-3 text-sm tabular-nums transition-colors hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40";
+
+  return (
+    <nav aria-label="Phân trang" className="flex flex-wrap items-center justify-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => onChange(page - 1)}
+        disabled={page <= 1}
+        className={`${buttonClass} border-border text-foreground hover:bg-surface-strong`}
+      >
+        ‹ Trước
+      </button>
+      {pageNumbers(page, pageCount).map((number, index) =>
+        number === null ? (
+          <span key={`gap-${index}`} className="px-1 text-muted" aria-hidden="true">
+            …
+          </span>
+        ) : (
+          <button
+            key={number}
+            type="button"
+            onClick={() => onChange(number)}
+            aria-current={number === page ? "page" : undefined}
+            aria-label={`Trang ${number}`}
+            className={`${buttonClass} ${
+              number === page
+                ? "border-foreground bg-foreground text-background"
+                : "border-border text-foreground hover:bg-surface-strong"
+            }`}
+          >
+            {number}
+          </button>
+        ),
+      )}
+      <button
+        type="button"
+        onClick={() => onChange(page + 1)}
+        disabled={page >= pageCount}
+        className={`${buttonClass} border-border text-foreground hover:bg-surface-strong`}
+      >
+        Sau ›
+      </button>
+    </nav>
   );
 }
 

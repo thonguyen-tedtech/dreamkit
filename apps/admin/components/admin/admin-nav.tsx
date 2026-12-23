@@ -9,7 +9,6 @@ const ADMIN_LINKS = [
   { href: "/products/", label: "Sản phẩm" },
   { href: "/orders/", label: "Đơn hàng" },
   { href: "/discount-codes/", label: "Mã giảm giá" },
-  { href: "/users/", label: "Khách hàng" },
   { href: "/contacts/", label: "Liên hệ" },
 ] as const;
 
