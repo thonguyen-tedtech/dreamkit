@@ -206,12 +206,20 @@ export const CATALOGUE_COLLECTIONS: readonly CatalogueCollection[] = [
   },
 ];
 
+/** A product's photos, in gallery order; the cover image when it has none. */
+function galleryImages(product: Product): readonly { url: string; color: ColorKey }[] {
+  if (product.images && product.images.length > 0) {
+    return product.images;
+  }
+  return product.image ? [{ url: product.image, color: product.primaryColor }] : [];
+}
+
 /**
- * Groups products by `collectionName` and turns each group's `collectionImages`
- * into a catalogue gallery. Products with no collection name or no collection
- * images don't contribute a collection. Image URLs shared by several products
- * in the same collection are deduplicated; an item's colours are the union of
- * the colour tagged on that image by every product that supplied it.
+ * Groups products by `collectionName` and turns each group's product images
+ * into a catalogue gallery. Products with no collection name don't contribute
+ * a collection. Image URLs shared by several products in the same collection
+ * are deduplicated; an item's colours are the union of the colour tagged on
+ * that image by every product that supplied it.
  */
 export function buildCatalogueCollectionsFromProducts(
   products: readonly Product[],
@@ -223,7 +231,7 @@ export function buildCatalogueCollectionsFromProducts(
 
   for (const product of products) {
     const name = product.collectionName?.trim();
-    const images = product.collectionImages ?? [];
+    const images = galleryImages(product);
     if (!name || images.length === 0) {
       continue;
     }

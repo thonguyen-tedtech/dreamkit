@@ -6,7 +6,6 @@ import { EntityManager, In } from 'typeorm';
 import { ProductType } from '../common/enums/product-type.enum';
 import { RedisService } from '../redis/redis.service';
 import { CreateProductDto } from './dto/create-product.dto';
-import { CollectionImage } from './entities/collection-image.entity';
 import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
 import { ProductsService } from './products.service';
@@ -48,7 +47,6 @@ describe('ProductsService', () => {
     delete: jest.fn(),
   };
   const mockProductImageRepository = mockImageRepository();
-  const mockCollectionImageRepository = mockImageRepository();
 
   const mockRedisService = {
     getJson: jest.fn(),
@@ -69,7 +67,6 @@ describe('ProductsService', () => {
         Promise.resolve({ id: PRODUCT_ID, ...entity }),
     );
     mockProductImageRepository.delete.mockResolvedValue({ affected: 0 });
-    mockCollectionImageRepository.delete.mockResolvedValue({ affected: 0 });
     mockRedisService.getJson.mockResolvedValue(null);
     mockRedisService.mgetJson.mockImplementation((keys: string[]) =>
       Promise.resolve(keys.map(() => null)),
@@ -89,10 +86,6 @@ describe('ProductsService', () => {
         {
           provide: getRepositoryToken(ProductImage),
           useValue: mockProductImageRepository,
-        },
-        {
-          provide: getRepositoryToken(CollectionImage),
-          useValue: mockCollectionImageRepository,
         },
         { provide: RedisService, useValue: mockRedisService },
         { provide: ConfigService, useValue: mockConfigService },
@@ -118,41 +111,6 @@ describe('ProductsService', () => {
       expect(mockProductRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({ collectionName: 'Storm Collection' }),
       );
-    });
-
-    it('creates collection images when collectionImages are provided', async () => {
-      await service.create({
-        ...createDto,
-        collectionImages: [
-          { url: '/uploads/a.jpg', color: 'green' },
-          { url: '/uploads/b.jpg', color: 'black', position: 5 },
-        ],
-      });
-
-      expect(mockCollectionImageRepository.delete).toHaveBeenCalledWith({
-        productId: PRODUCT_ID,
-      });
-      expect(mockCollectionImageRepository.insert).toHaveBeenCalledWith([
-        {
-          productId: PRODUCT_ID,
-          url: '/uploads/a.jpg',
-          color: 'green',
-          position: 0,
-        },
-        {
-          productId: PRODUCT_ID,
-          url: '/uploads/b.jpg',
-          color: 'black',
-          position: 5,
-        },
-      ]);
-    });
-
-    it('does not touch collection images when none are provided', async () => {
-      await service.create(createDto);
-
-      expect(mockCollectionImageRepository.delete).not.toHaveBeenCalled();
-      expect(mockCollectionImageRepository.insert).not.toHaveBeenCalled();
     });
 
     it('creates product images when images are provided', async () => {
@@ -351,26 +309,6 @@ describe('ProductsService', () => {
       expect(mockProductImageRepository.delete).not.toHaveBeenCalled();
     });
 
-    it('replaces collection images when collectionImages are provided', async () => {
-      mockProductRepository.findOneBy.mockResolvedValue({ ...savedProduct });
-
-      await service.update(PRODUCT_ID, {
-        collectionImages: [{ url: '/uploads/c.jpg', color: 'black' }],
-      });
-
-      expect(mockCollectionImageRepository.delete).toHaveBeenCalledWith({
-        productId: PRODUCT_ID,
-      });
-      expect(mockCollectionImageRepository.insert).toHaveBeenCalledWith([
-        {
-          productId: PRODUCT_ID,
-          url: '/uploads/c.jpg',
-          color: 'black',
-          position: 0,
-        },
-      ]);
-    });
-
     it('clears images when an empty images array is provided', async () => {
       mockProductRepository.findOneBy.mockResolvedValue({ ...savedProduct });
 
@@ -382,15 +320,7 @@ describe('ProductsService', () => {
       expect(mockProductImageRepository.insert).not.toHaveBeenCalled();
     });
 
-    it('does not touch collection images when collectionImages are not provided', async () => {
-      mockProductRepository.findOneBy.mockResolvedValue({ ...savedProduct });
-
-      await service.update(PRODUCT_ID, { price: 1 });
-
-      expect(mockCollectionImageRepository.delete).not.toHaveBeenCalled();
-    });
-
-    it('invalidates the list cache, product image cache, and collection image cache', async () => {
+    it('invalidates the list cache and product image cache', async () => {
       mockProductRepository.findOneBy.mockResolvedValue({ ...savedProduct });
 
       await service.update(PRODUCT_ID, { price: 1 });
@@ -400,9 +330,6 @@ describe('ProductsService', () => {
       );
       expect(mockRedisService.del).toHaveBeenCalledWith(
         `products:images:${PRODUCT_ID}`,
-      );
-      expect(mockRedisService.del).toHaveBeenCalledWith(
-        `products:collectionImages:${PRODUCT_ID}`,
       );
     });
 
@@ -470,7 +397,7 @@ describe('ProductsService', () => {
       });
     });
 
-    it('invalidates the list cache, product image cache, and collection image cache', async () => {
+    it('invalidates the list cache and product image cache', async () => {
       mockProductRepository.delete.mockResolvedValue({ affected: 1 });
 
       await service.remove(PRODUCT_ID);
@@ -480,9 +407,6 @@ describe('ProductsService', () => {
       );
       expect(mockRedisService.del).toHaveBeenCalledWith(
         `products:images:${PRODUCT_ID}`,
-      );
-      expect(mockRedisService.del).toHaveBeenCalledWith(
-        `products:collectionImages:${PRODUCT_ID}`,
       );
     });
   });
@@ -573,55 +497,6 @@ describe('ProductsService', () => {
       });
       expect(result.get(PRODUCT_ID)).toEqual([imageA]);
       expect(result.get(OTHER_PRODUCT_ID)).toEqual([imageB]);
-    });
-  });
-
-  describe('findCollectionImagesByProduct', () => {
-    const images = [{ id: 'c-1', productId: PRODUCT_ID, position: 0 }];
-
-    it('returns collection images sorted by position', async () => {
-      mockCollectionImageRepository.find.mockResolvedValue(images);
-
-      const result = await service.findCollectionImagesByProduct(PRODUCT_ID);
-
-      expect(mockCollectionImageRepository.find).toHaveBeenCalledWith({
-        where: { productId: PRODUCT_ID },
-        order: { position: 'ASC' },
-      });
-      expect(result).toEqual(images);
-    });
-
-    it('returns cached collection images without querying the database', async () => {
-      mockRedisService.getJson.mockResolvedValue(images);
-
-      const result = await service.findCollectionImagesByProduct(PRODUCT_ID);
-
-      expect(mockRedisService.getJson).toHaveBeenCalledWith(
-        `products:collectionImages:${PRODUCT_ID}`,
-      );
-      expect(mockCollectionImageRepository.find).not.toHaveBeenCalled();
-      expect(result).toEqual(images);
-    });
-  });
-
-  describe('findCollectionImagesByProducts', () => {
-    it('groups collection images by product id when nothing is cached', async () => {
-      const image = { id: 'c', productId: PRODUCT_ID, position: 0 };
-      mockCollectionImageRepository.find.mockResolvedValue([image]);
-
-      const result = await service.findCollectionImagesByProducts([
-        PRODUCT_ID,
-        OTHER_PRODUCT_ID,
-      ]);
-
-      expect(result.get(PRODUCT_ID)).toEqual([image]);
-      expect(result.get(OTHER_PRODUCT_ID)).toEqual([]);
-    });
-
-    it('returns an empty map when no ids are given', async () => {
-      const result = await service.findCollectionImagesByProducts([]);
-
-      expect(result.size).toBe(0);
     });
   });
 });

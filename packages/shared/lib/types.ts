@@ -58,8 +58,6 @@ export interface Product {
   readonly collectionName?: string;
   /** Sort order among catalogue collections; lower shows first. */
   readonly collectionPosition?: number;
-  /** Gallery photos showcasing the collection this product belongs to. */
-  readonly collectionImages?: readonly ProductImage[];
   /** Video URL (e.g. TikTok) showcasing this product, if any. */
   readonly videoUrl?: string;
 }

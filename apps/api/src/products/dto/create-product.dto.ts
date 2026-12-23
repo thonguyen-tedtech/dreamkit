@@ -14,7 +14,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ProductType } from '../../common/enums/product-type.enum';
-import { CollectionImageDto } from './collection-image.dto';
 import { ProductImageDto } from './product-image.dto';
 
 export class CreateProductDto {
@@ -78,13 +77,6 @@ export class CreateProductDto {
   @IsNotEmpty()
   @IsOptional()
   collectionName?: string;
-
-  @ApiPropertyOptional({ type: [CollectionImageDto] })
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => CollectionImageDto)
-  collectionImages?: CollectionImageDto[];
 
   @ApiPropertyOptional({ example: 0, minimum: 0 })
   @IsInt()

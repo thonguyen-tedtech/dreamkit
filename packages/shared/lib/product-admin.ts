@@ -81,12 +81,6 @@ export function validateProduct(product: Product): ProductFieldErrors {
     errors.images = "Mỗi ảnh cần có URL hợp lệ (http:// hoặc https://) và màu hợp lệ";
   }
 
-  if (
-    product.collectionImages?.some((entry) => !/^https?:\/\//.test(entry.url.trim()))
-  ) {
-    errors.collectionImages = "Mỗi ảnh bộ sưu tập cần có URL hợp lệ (http:// hoặc https://)";
-  }
-
   if (product.colors.length === 0) {
     errors.colors = "Chọn ít nhất một màu";
   } else if (!product.colors.every((color) => COLOR_KEYS.includes(color))) {

@@ -184,36 +184,31 @@ describe('Products RBAC (e2e)', () => {
       .expect(201);
   });
 
-  it('POST /api/products accepts collectionName and collectionImages', async () => {
+  it('POST /api/products accepts collectionName', async () => {
     const token = await loginAdmin(app);
 
     const response = await request(app.getHttpServer())
       .post('/api/products')
       .set('Authorization', `Bearer ${token}`)
-      .send({
-        ...productPayload,
-        collectionName: 'Storm Collection',
-        collectionImages: [
-          { url: '/uploads/storm-1.jpg', color: 'green', position: 0 },
-          { url: '/uploads/storm-2.jpg', color: 'black', position: 1 },
-        ],
-      })
+      .send({ ...productPayload, collectionName: 'Storm Collection' })
       .expect(201);
 
     const product = response.body as Record<string, unknown>;
     expect(product.collectionName).toBe('Storm Collection');
-    expect(product.collectionImages).toEqual([
-      expect.objectContaining({
-        url: '/uploads/storm-1.jpg',
-        color: 'green',
-        position: 0,
-      }),
-      expect.objectContaining({
-        url: '/uploads/storm-2.jpg',
-        color: 'black',
-        position: 1,
-      }),
-    ]);
+    expect(product).not.toHaveProperty('collectionImages');
+  });
+
+  it('POST /api/products rejects the removed collectionImages field', async () => {
+    const token = await loginAdmin(app);
+
+    await request(app.getHttpServer())
+      .post('/api/products')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...productPayload,
+        collectionImages: [{ url: '/uploads/storm-1.jpg', color: 'green' }],
+      })
+      .expect(400);
   });
 
   it('POST /api/products with non-admin token returns 403', async () => {

@@ -22,7 +22,7 @@ describe("buildCatalogueCollectionsFromProducts", () => {
       id: "a",
       colors: ["red", "blue"],
       collectionName: "Storm",
-      collectionImages: [
+      images: [
         { url: "/a.jpg", color: "red" },
         { url: "/b.jpg", color: "blue" },
       ],
@@ -43,13 +43,13 @@ describe("buildCatalogueCollectionsFromProducts", () => {
         id: "a",
         colors: ["red"],
         collectionName: "Storm",
-        collectionImages: [{ url: shared, color: "red" }],
+        images: [{ url: shared, color: "red" }],
       }),
       makeProduct({
         id: "b",
         colors: ["blue"],
         collectionName: "Storm",
-        collectionImages: [{ url: shared, color: "blue" }],
+        images: [{ url: shared, color: "blue" }],
       }),
     ];
 
@@ -59,14 +59,23 @@ describe("buildCatalogueCollectionsFromProducts", () => {
     expect(collection.items[0].colors).toEqual(["red", "blue"]);
   });
 
-  it("skips products with no collection name or no collection images", () => {
+  it("skips products with no collection name", () => {
     const withoutName = makeProduct({
       id: "a",
-      collectionImages: [{ url: "/a.jpg", color: "red" }],
+      images: [{ url: "/a.jpg", color: "red" }],
     });
-    const withoutImages = makeProduct({ id: "b", collectionName: "Storm" });
 
-    expect(buildCatalogueCollectionsFromProducts([withoutName, withoutImages])).toEqual([]);
+    expect(buildCatalogueCollectionsFromProducts([withoutName])).toEqual([]);
+  });
+
+  it("falls back to the cover image when a product has no gallery images", () => {
+    const [collection] = buildCatalogueCollectionsFromProducts([
+      makeProduct({ id: "b", collectionName: "Storm", image: "/cover.jpg", primaryColor: "blue" }),
+    ]);
+
+    expect(collection.items).toEqual([
+      { id: "storm-0", image: "/cover.jpg", fullImage: "/cover.jpg", alt: "Storm", colors: ["blue"] },
+    ]);
   });
 });
 
@@ -76,7 +85,7 @@ describe("getCatalogueFilterColors", () => {
       makeProduct({
         id: "a",
         collectionName: "Storm",
-        collectionImages: [
+        images: [
           { url: "/a.jpg", color: "red" },
           { url: "/b.jpg", color: "blue" },
         ],

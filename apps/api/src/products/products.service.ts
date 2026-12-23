@@ -12,17 +12,15 @@ import {
   ListProductsQueryDto,
 } from './dto/list-products-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { CollectionImage } from './entities/collection-image.entity';
 import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
 
 type PositionedImageDto = { url: string; color: string; position?: number };
-type PositionedImage = ProductImage | CollectionImage;
+type PositionedImage = ProductImage;
 type PositionedImageRepository = Repository<PositionedImage>;
 
 const PRODUCT_LIST_CACHE_PREFIX = 'products:list:';
 const PRODUCT_IMAGES_CACHE_PREFIX = 'products:images:';
-const PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX = 'products:collectionImages:';
 const DEFAULT_PRODUCT_CACHE_TTL_SECONDS = 300;
 
 @Injectable()
@@ -34,8 +32,6 @@ export class ProductsService {
     private readonly productRepository: Repository<Product>,
     @InjectRepository(ProductImage)
     private readonly productImageRepository: Repository<ProductImage>,
-    @InjectRepository(CollectionImage)
-    private readonly collectionImageRepository: Repository<CollectionImage>,
     private readonly redisService: RedisService,
     configService: ConfigService,
   ) {
@@ -48,7 +44,7 @@ export class ProductsService {
   }
 
   async create(createProductDto: CreateProductDto): Promise<Product> {
-    const { images, collectionImages, ...productData } = createProductDto;
+    const { images, ...productData } = createProductDto;
     const savedProduct = await this.productRepository.save(
       this.productRepository.create({
         ...productData,
@@ -62,14 +58,6 @@ export class ProductsService {
         this.productImageRepository,
         savedProduct.id,
         images,
-      );
-    }
-
-    if (collectionImages?.length) {
-      await this.replaceRelatedImages(
-        this.collectionImageRepository,
-        savedProduct.id,
-        collectionImages,
       );
     }
 
@@ -121,7 +109,7 @@ export class ProductsService {
     id: string,
     updateProductDto: UpdateProductDto,
   ): Promise<Product> {
-    const { images, collectionImages, ...productData } = updateProductDto;
+    const { images, ...productData } = updateProductDto;
 
     const product = await this.findOne(id);
     Object.assign(product, productData);
@@ -129,14 +117,6 @@ export class ProductsService {
 
     if (images) {
       await this.replaceRelatedImages(this.productImageRepository, id, images);
-    }
-
-    if (collectionImages) {
-      await this.replaceRelatedImages(
-        this.collectionImageRepository,
-        id,
-        collectionImages,
-      );
     }
 
     await this.invalidateProductCaches(id);
@@ -183,28 +163,8 @@ export class ProductsService {
     );
   }
 
-  async findCollectionImagesByProduct(
-    productId: string,
-  ): Promise<PositionedImage[]> {
-    return this.findRelatedImagesByProduct(
-      this.collectionImageRepository,
-      PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX,
-      productId,
-    );
-  }
-
-  async findCollectionImagesByProducts(
-    productIds: string[],
-  ): Promise<Map<string, PositionedImage[]>> {
-    return this.findRelatedImagesByProducts(
-      this.collectionImageRepository,
-      PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX,
-      productIds,
-    );
-  }
-
   async remove(id: string): Promise<void> {
-    // product_images / collection_images rows go with it (ON DELETE CASCADE).
+    // product_images rows go with it (ON DELETE CASCADE).
     const result = await this.productRepository.delete({ id });
 
     if (!result.affected) {
@@ -217,10 +177,7 @@ export class ProductsService {
   async invalidateProductCaches(...productIds: string[]): Promise<void> {
     await Promise.all([
       this.invalidateListCache(),
-      ...productIds.flatMap((productId) => [
-        this.invalidateImagesCache(productId),
-        this.invalidateCollectionImagesCache(productId),
-      ]),
+      ...productIds.map((productId) => this.invalidateImagesCache(productId)),
     ]);
   }
 
@@ -333,13 +290,5 @@ export class ProductsService {
 
   private async invalidateImagesCache(productId: string): Promise<void> {
     await this.redisService.del(`${PRODUCT_IMAGES_CACHE_PREFIX}${productId}`);
-  }
-
-  private async invalidateCollectionImagesCache(
-    productId: string,
-  ): Promise<void> {
-    await this.redisService.del(
-      `${PRODUCT_COLLECTION_IMAGES_CACHE_PREFIX}${productId}`,
-    );
   }
 }

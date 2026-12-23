@@ -38,7 +38,6 @@ const EMPTY_PRODUCT: Product = {
   isPreOrder: false,
   collectionName: "",
   collectionPosition: undefined,
-  collectionImages: [],
   videoUrl: "",
 };
 
@@ -47,11 +46,6 @@ const TYPE_OPTIONS: ProductType[] = ["set", "jersey", "polo"];
 
 function toInput(product: Product): ProductInput {
   const images = (product.images ?? []).map((entry, index) => ({
-    url: entry.url,
-    color: entry.color,
-    position: index,
-  }));
-  const collectionImages = (product.collectionImages ?? []).map((entry, index) => ({
     url: entry.url,
     color: entry.color,
     position: index,
@@ -71,7 +65,6 @@ function toInput(product: Product): ProductInput {
     isPreOrder: product.isPreOrder,
     collectionName: product.collectionName,
     collectionPosition: product.collectionPosition,
-    collectionImages,
     videoUrl: product.videoUrl,
   };
 }
@@ -86,7 +79,6 @@ export function ProductManager() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newImageUrl, setNewImageUrl] = useState("");
-  const [newCollectionImageUrl, setNewCollectionImageUrl] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
@@ -102,7 +94,6 @@ export function ProductManager() {
     setOriginalId(undefined);
     setErrors({});
     setNewImageUrl("");
-    setNewCollectionImageUrl("");
     setIsFormOpen(true);
   }
 
@@ -111,7 +102,6 @@ export function ProductManager() {
     setOriginalId(product.id);
     setErrors({});
     setNewImageUrl("");
-    setNewCollectionImageUrl("");
     setIsFormOpen(true);
   }
 
@@ -176,42 +166,6 @@ export function ProductManager() {
       images[target] = temp;
       return { ...current, images, image: images[0]?.url ?? "" };
     });
-  }
-
-  function handleAddCollectionImage() {
-    const url = newCollectionImageUrl.trim();
-    if (!url) {
-      return;
-    }
-
-    appendCollectionImage(url);
-    setNewCollectionImageUrl("");
-  }
-
-  function appendCollectionImage(url: string) {
-    setDraft((current) => ({
-      ...current,
-      collectionImages: [
-        ...(current.collectionImages ?? []),
-        { url, color: current.primaryColor },
-      ],
-    }));
-  }
-
-  function updateCollectionImageColor(index: number, color: ColorKey) {
-    setDraft((current) => {
-      const collectionImages = (current.collectionImages ?? []).map((entry, i) =>
-        i === index ? { ...entry, color } : entry,
-      );
-      return { ...current, collectionImages };
-    });
-  }
-
-  function removeCollectionImage(index: number) {
-    setDraft((current) => ({
-      ...current,
-      collectionImages: (current.collectionImages ?? []).filter((_, i) => i !== index),
-    }));
   }
 
   function toggleColor(color: ColorKey) {
@@ -596,54 +550,6 @@ export function ProductManager() {
                     Thêm
                   </Button>
                   <ImageUploadButton onUploaded={appendImage} />
-                </div>
-              </div>
-            </Field>
-            <Field label="Ảnh bộ sưu tập" error={errors.collectionImages} group>
-              <div className="flex flex-col gap-3">
-                {(draft.collectionImages ?? []).map((entry, index) => (
-                  <div
-                    key={`${entry.url}-${index}`}
-                    className="flex items-center gap-3 rounded-card border border-border p-3"
-                  >
-                    <div className="relative size-14 shrink-0 overflow-hidden rounded-card border border-border">
-                      <Image
-                        src={resolveProductImage(entry.url)}
-                        alt=""
-                        fill
-                        sizes="56px"
-                        className="object-cover"
-                      />
-                    </div>
-                    <ColorPicker
-                      label="Màu của ảnh"
-                      size="sm"
-                      options={colorChoices(entry.color)}
-                      value={entry.color}
-                      onChange={(color) => updateCollectionImageColor(index, color)}
-                      className="flex-1"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeCollectionImage(index)}
-                      className="shrink-0 text-xs font-medium uppercase tracking-label text-muted underline-offset-4 hover:cursor-pointer hover:text-foreground hover:underline"
-                    >
-                      Xoá
-                    </button>
-                  </div>
-                ))}
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="url"
-                    placeholder="Dán URL ảnh, hoặc tải ảnh lên →"
-                    value={newCollectionImageUrl}
-                    onChange={(event) => setNewCollectionImageUrl(event.target.value)}
-                    className={cn(INPUT_CLASS, "min-w-48 flex-1")}
-                  />
-                  <Button type="button" variant="outline" onClick={handleAddCollectionImage}>
-                    Thêm
-                  </Button>
-                  <ImageUploadButton onUploaded={appendCollectionImage} />
                 </div>
               </div>
             </Field>

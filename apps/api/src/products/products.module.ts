@@ -4,10 +4,9 @@ import { ProductsService } from './products.service';
 import { ProductsController } from './products.controller';
 import { Product } from './entities/product.entity';
 import { ProductImage } from './entities/product-image.entity';
-import { CollectionImage } from './entities/collection-image.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, ProductImage, CollectionImage])],
+  imports: [TypeOrmModule.forFeature([Product, ProductImage])],
   controllers: [ProductsController],
   providers: [ProductsService],
   exports: [ProductsService],
