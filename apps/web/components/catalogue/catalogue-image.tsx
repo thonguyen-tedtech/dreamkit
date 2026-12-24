@@ -1,5 +1,7 @@
 import Image from "next/image";
+import { cn } from "@dreamkit/shared/lib/cn";
 import type { CatalogueItem } from "@dreamkit/shared/lib/types";
+import styles from "./catalogue.module.css";
 
 interface CatalogueImageProps {
   readonly item: CatalogueItem;
@@ -9,13 +11,13 @@ interface CatalogueImageProps {
 
 export function CatalogueImage({ item, priority = false, onOpen }: CatalogueImageProps) {
   return (
-    <figure className="group relative aspect-square overflow-hidden rounded-card border border-border bg-surface">
+    <figure className={cn("group relative aspect-square overflow-hidden rounded-card", styles.card)}>
       <Image
         src={item.image}
         alt={item.alt}
         fill
         priority={priority}
-        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+        sizes="(min-width: 100rem) 22rem, (min-width: 68rem) 23vw, (min-width: 48rem) 30vw, 45vw"
         className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
       />
       <button

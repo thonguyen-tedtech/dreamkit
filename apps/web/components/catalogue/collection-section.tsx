@@ -4,8 +4,11 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
+import { TYPE_LABELS } from "@dreamkit/shared/lib/products";
 import type { CatalogueCollection, CatalogueItem } from "@dreamkit/shared/lib/types";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { CatalogueImage } from "./catalogue-image";
+import styles from "./catalogue.module.css";
 
 const PreOrderForm = dynamic(() => import("@/components/product/pre-order-form"), {
   ssr: false,
@@ -28,25 +31,34 @@ export function CollectionSection({
     collection.isPreOrder && collection.productId
       ? products.find((product) => product.id === collection.productId)
       : undefined;
+  const typeLabel = collection.productType ? TYPE_LABELS[collection.productType] : "";
+  const titlePrefix = collection.title.toLowerCase().startsWith(typeLabel.toLowerCase())
+    ? collection.title.slice(0, typeLabel.length)
+    : "";
+  const title = collection.title.slice(titlePrefix.length);
 
   return (
-    <section aria-labelledby={`collection-${collection.id}`} className="flex flex-col gap-6">
-      <div className="flex flex-col items-center gap-4">
+    <section aria-labelledby={`collection-${collection.id}`} className="flex flex-col gap-6 md:gap-8">
+      <div className="flex flex-col items-start gap-4 md:gap-5">
         <h2
           id={`collection-${collection.id}`}
-          className="text-center font-display text-xl uppercase tracking-[0.12em] text-foreground sm:text-2xl"
+          className={styles.collectionTitle}
         >
-          {collection.title}
+          {titlePrefix}
+          <span>
+            {title}
+            {collection.isPreOrder && !/\(pre-order\)$/i.test(title) ? " (Pre-order)" : null}
+          </span>
         </h2>
 
         {collection.videoUrl || collection.productId ? (
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {collection.videoUrl ? (
               <a
                 href={collection.videoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-2 rounded-card bg-accent px-4 text-[0.65rem] font-medium uppercase tracking-label text-accent-foreground transition-colors hover:cursor-pointer hover:bg-foreground/85"
+                className={styles.action}
               >
                 <VideoIcon />
                 Xem video
@@ -55,17 +67,17 @@ export function CollectionSection({
             {collection.productId ? (
               <Link
                 href={`/shop/${collection.productId}`}
-                className="inline-flex h-9 items-center gap-2 rounded-card border border-foreground px-4 text-[0.65rem] font-medium uppercase tracking-label text-foreground transition-colors hover:cursor-pointer hover:bg-foreground hover:text-background"
+                className={styles.action}
               >
                 Xem chi tiết sản phẩm
-                <ArrowIcon />
+                <ArrowRightIcon size={14} />
               </Link>
             ) : null}
             {preOrderProduct ? (
               <button
                 type="button"
                 onClick={() => setIsPreOrderFormOpen(true)}
-                className="inline-flex h-9 items-center gap-2 rounded-card bg-accent px-4 text-[0.65rem] font-medium uppercase tracking-label text-accent-foreground transition-colors hover:cursor-pointer hover:bg-foreground/85"
+                className="btn-gold min-h-10 cursor-pointer px-5 text-xs"
               >
                 Đặt trước
               </button>
@@ -74,7 +86,7 @@ export function CollectionSection({
         ) : null}
       </div>
 
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 lg:gap-6">
+      <ul className={styles.cards}>
         {collection.items.map((item, index) => (
           <li key={item.id}>
             <CatalogueImage
@@ -100,22 +112,7 @@ export function CollectionSection({
 function VideoIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" />
-    </svg>
-  );
-}
-
-function ArrowIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 12h14M13 6l6 6-6 6"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <path d="M5 3v18l15-9L5 3Z" fill="currentColor" />
     </svg>
   );
 }

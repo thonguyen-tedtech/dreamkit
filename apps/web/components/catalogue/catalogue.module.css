@@ -1,0 +1,171 @@
+/* Sits on the site's cream background, in the shared light theme. */
+.page {
+  --catalogue-gold: var(--color-highlight);
+
+  color: var(--color-foreground);
+}
+
+.shell {
+  display: flex;
+  max-width: 100rem;
+  flex-direction: column;
+  gap: clamp(2rem, 3.6vw, 4rem);
+  padding: clamp(2.75rem, 4.1vw, 4.5rem) clamp(1rem, 5vw, 5.5rem) 5rem;
+}
+
+.heading {
+  padding-bottom: clamp(0.25rem, 1.8vw, 1.75rem);
+  text-align: center;
+}
+
+.heading h1 {
+  margin-bottom: 0.8rem;
+  font-size: clamp(2rem, 4.1vw, 4.3rem);
+  line-height: 1.08;
+  letter-spacing: 0.025em;
+}
+
+.heading p {
+  color: var(--color-muted);
+  font-size: clamp(0.75rem, 1.25vw, 1.125rem);
+  line-height: 1.65;
+  text-transform: uppercase;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tabs button {
+  position: relative;
+  min-height: 2.8rem;
+  margin-bottom: -1px;
+  padding: 0.6rem clamp(0.55rem, 1.75vw, 1.65rem);
+  color: var(--color-muted);
+  cursor: pointer;
+  font-size: clamp(0.625rem, 1.05vw, 0.95rem);
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.tabs button:hover,
+.tabs button[aria-pressed="true"] {
+  color: var(--color-foreground);
+}
+
+.tabs button[aria-pressed="true"]::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b49558, #d9b871 50%, #b49558);
+  pointer-events: none;
+  content: "";
+}
+
+.colorFilter {
+  padding: 0 0 0.75rem;
+}
+
+.colorFilter [role="group"] {
+  flex-wrap: wrap;
+}
+
+.colorFilter button[aria-pressed] {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--color-border);
+}
+
+.colorFilter button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--color-background), 0 0 0 3px var(--catalogue-gold);
+}
+
+.collectionTitle {
+  font-size: clamp(1.25rem, 2.5vw, 2.25rem);
+  font-weight: 750;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.collectionTitle span {
+  color: var(--catalogue-gold);
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.95rem;
+  transition: border-color 180ms, background-color 180ms;
+}
+
+.action:hover {
+  border-color: var(--catalogue-gold);
+  background: var(--color-surface-strong);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.65rem, 1.65vw, 1.75rem);
+}
+
+.card {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    linear-gradient(138deg, #eed49d 0%, #ad9366 22%, #675d45 55%, #3d4035 81%, #87714a 100%)
+      border-box;
+  box-shadow: 0 0.75rem 1.5rem -1rem #13261d59;
+  transition: box-shadow 180ms;
+}
+
+.card:hover,
+.card:focus-within {
+  box-shadow:
+    0 0 0.6rem #c9a15740,
+    0 0.75rem 1.5rem -0.75rem #13261d73;
+}
+
+@media (min-width: 48rem) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 68rem) {
+  .toolbar {
+    flex-direction: row;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .colorFilter {
+    padding: 0.4rem 0 0.65rem;
+  }
+
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
