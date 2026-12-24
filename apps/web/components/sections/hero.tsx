@@ -31,7 +31,7 @@ export function Hero() {
                 <span className="hidden sm:inline">· Thiết kế áo đấu</span>
               </span>
               <h1 className="font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-                Áo đấu riêng, kể câu chuyện đội bóng của bạn.
+                Mỗi chiếc áo đấu là 1 câu chuyện
               </h1>
               <p className="max-w-md text-base leading-relaxed text-accent-foreground/75 sm:text-lg">
                 Dreamkit thiết kế và sản xuất từng bộ kit theo bản sắc riêng của đội —
@@ -52,7 +52,7 @@ export function Hero() {
             </div>
 
             <div className="flex flex-wrap items-center gap-x-12 gap-y-6 border-t border-white/10 pt-8">
-              <Stat value="120+" label="Đội bóng đồng hành" />
+              <Stat value="550+" label="Đội bóng đồng hành" />
               <Stat value="100%" label="Made in Vietnam" />
               <Stat value="7 ngày" label="Giao mẫu thiết kế" />
               <HeroProducts />
