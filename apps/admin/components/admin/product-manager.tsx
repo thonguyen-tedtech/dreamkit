@@ -23,6 +23,7 @@ import { TYPE_LABELS, formatPrice } from "@dreamkit/shared/lib/products";
 import { PRODUCT_TYPES } from "@dreamkit/shared/lib/types";
 import type { ColorKey, Product, ProductType } from "@dreamkit/shared/lib/types";
 import { cn } from "@dreamkit/shared/lib/cn";
+import { RefreshButton } from "./refresh-button";
 
 const EMPTY_PRODUCT: Product = {
   id: "",
@@ -275,9 +276,7 @@ export function ProductManager() {
           <Button type="button" onClick={startCreate}>
             Thêm sản phẩm
           </Button>
-          <Button type="button" variant="ghost" onClick={() => void refreshProducts()}>
-            Tải lại
-          </Button>
+          <RefreshButton label="Tải lại danh sách sản phẩm" onClick={() => void refreshProducts()} />
         </div>
       </div>
 

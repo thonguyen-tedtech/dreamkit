@@ -87,7 +87,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         value={values.email}
         error={errors.email}
         onChange={(event) => setValues((current) => ({ ...current, email: event.target.value }))}
-        placeholder="admin@dreamkit.vn"
+        placeholder="name@example.com"
       />
       <TextField
         label="Mật khẩu"
@@ -99,7 +99,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         onChange={(event) =>
           setValues((current) => ({ ...current, password: event.target.value }))
         }
-        placeholder="••••••••"
+        placeholder="Nhập mật khẩu"
       />
 
       <Button type="submit" size="lg" className="mt-1 w-full" disabled={isSubmitting}>

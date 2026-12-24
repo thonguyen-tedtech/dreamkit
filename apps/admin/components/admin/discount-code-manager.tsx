@@ -24,6 +24,7 @@ import {
 import { formatPrice } from "@dreamkit/shared/lib/products";
 import type { DiscountCode, DiscountCodeStatus, DiscountType } from "@dreamkit/shared/lib/types";
 import { cn } from "@dreamkit/shared/lib/cn";
+import { RefreshButton } from "./refresh-button";
 
 interface DraftState {
   readonly code: string;
@@ -290,9 +291,7 @@ export function DiscountCodeManager() {
           <Button type="button" variant="outline" onClick={startCreate}>
             Thêm mới
           </Button>
-          <Button type="button" variant="ghost" onClick={() => void loadDiscountCodes()}>
-            Tải lại
-          </Button>
+          <RefreshButton label="Tải lại mã giảm giá" onClick={() => void loadDiscountCodes()} />
         </div>
       </div>
 

@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "../../lib/cn";
 
 type ButtonVariant = "solid" | "outline" | "ghost";
-type ButtonSize = "md" | "lg";
+type ButtonSize = "md" | "lg" | "icon";
 
 interface ButtonProps extends ComponentPropsWithoutRef<"button"> {
   variant?: ButtonVariant;
@@ -23,6 +23,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 const SIZES: Record<ButtonSize, string> = {
   md: "h-11 px-6 text-xs",
   lg: "h-14 px-9 text-sm",
+  icon: "size-11 shrink-0",
 };
 
 /** Primary call-to-action button used across marketing sections. */
