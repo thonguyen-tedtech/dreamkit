@@ -192,7 +192,7 @@ export async function logoutApi(): Promise<void> {
 
 /** Loads the signed-in user from the session cookie. */
 export async function getMeApi(): Promise<{ ok: true; user: AuthUser } | { ok: false }> {
-  const result = await apiFetch<ApiUser>("/api/users/me", { method: "GET" });
+  const result = await apiFetch<ApiUser>("/api/users/me", { method: "GET", cache: "no-store" });
 
   if (!result.ok) {
     return { ok: false };

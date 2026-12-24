@@ -4,12 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import type { LoginValues } from "@dreamkit/shared/lib/auth-validation";
 import { getMeApi, loginApi, logoutApi, type AuthSession } from "@dreamkit/shared/lib/auth-api";
 import { loginTotpApi } from "@dreamkit/shared/lib/totp-api";
-import {
-  clearSessionCookie,
-  isAdmin,
-  LEGACY_SESSION_STORAGE_KEY,
-  writeSessionCookie,
-} from "@dreamkit/shared/lib/auth";
+import { isAdmin, LEGACY_SESSION_STORAGE_KEY } from "@dreamkit/shared/lib/auth";
 import type { AuthUser } from "@dreamkit/shared/lib/types";
 import { AuthContext, type AuthContextValue, type SignInResult } from "./auth-context";
 
@@ -34,16 +29,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const persistSession = useCallback((session: AuthSession | null) => {
-    setUser(session?.user ?? null);
-    forgetLegacyStoredSession();
-    if (session) {
-      writeSessionCookie(session.user);
-    } else {
-      clearSessionCookie();
-    }
-  }, []);
-
   useEffect(() => {
     let cancelled = false;
     forgetLegacyStoredSession();
@@ -54,7 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      persistSession(me.ok && isAdmin(me.user) ? { user: me.user } : null);
+      setUser(me.ok && isAdmin(me.user) ? me.user : null);
       setIsLoading(false);
     }
 
@@ -63,19 +48,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [persistSession]);
+  }, []);
 
   /** Keeps the session only for admin accounts. */
-  const acceptSession = useCallback(
-    (session: AuthSession): SignInResult => {
-      if (!isAdmin(session.user)) {
-        return { ok: false, message: NOT_ADMIN_MESSAGE, code: "not_admin" };
-      }
-      persistSession(session);
-      return { ok: true, user: session.user };
-    },
-    [persistSession],
-  );
+  const acceptSession = useCallback((session: AuthSession): SignInResult => {
+    if (!isAdmin(session.user)) {
+      return { ok: false, message: NOT_ADMIN_MESSAGE, code: "not_admin" };
+    }
+    setUser(session.user);
+    return { ok: true, user: session.user };
+  }, []);
 
   const signIn = useCallback(
     async (values: LoginValues): Promise<SignInResult> => {
@@ -105,9 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    persistSession(null);
+    setUser(null);
     void logoutApi();
-  }, [persistSession]);
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({

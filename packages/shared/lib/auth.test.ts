@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mapApiUserToAuthUser } from "./auth-api";
-import { isAdmin, parseAuthUser } from "./auth";
+import { isAdmin } from "./auth";
 
 describe("mapApiUserToAuthUser", () => {
   it("maps admin role", () => {
@@ -34,18 +34,5 @@ describe("mapApiUserToAuthUser", () => {
 
     expect(user.role).toBe("customer");
     expect(isAdmin(user)).toBe(false);
-  });
-});
-
-describe("parseAuthUser", () => {
-  it("validates user shape", () => {
-    expect(
-      parseAuthUser({
-        id: "1",
-        name: "Test",
-        email: "test@dreamkit.vn",
-        role: "admin",
-      }),
-    ).not.toBeNull();
   });
 });

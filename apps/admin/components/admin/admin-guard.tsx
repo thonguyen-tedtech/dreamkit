@@ -12,8 +12,7 @@ interface AdminGuardProps {
 }
 
 /**
- * Client-side gate for admin pages (proxy.ts already redirects requests with
- * no session cookie). Sends signed-out visitors to /login and blocks non-admins.
+ * Waits for the API to verify the session before showing admin pages.
  */
 export function AdminGuard({ children }: AdminGuardProps) {
   const router = useRouter();
@@ -22,7 +21,8 @@ export function AdminGuard({ children }: AdminGuardProps) {
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      router.replace(`/login/?next=${encodeURIComponent(pathname)}`);
+      const next = `${pathname}${window.location.search}`;
+      router.replace(`/login/?next=${encodeURIComponent(next)}`);
     }
   }, [isAuthenticated, isLoading, pathname, router]);
 
