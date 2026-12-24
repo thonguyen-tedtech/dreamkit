@@ -82,7 +82,7 @@ export class ProductsService {
     }
 
     const [data, total] = await this.productRepository.findAndCount({
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'ASC' },
       skip: (page - 1) * limit,
       take: limit,
     });

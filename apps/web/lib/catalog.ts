@@ -49,12 +49,21 @@ export function sortProducts(
     case "price-desc":
       return copy.sort((a, b) => b.price - a.price);
     case "latest":
-      return copy.sort((a, b) => Number(b.isNew) - Number(a.isNew));
+      return copy.sort(
+        (a, b) =>
+          Number(b.isNew) - Number(a.isNew) ||
+          createdAtMs(b) - createdAtMs(a),
+      );
     case "rating":
     case "popularity":
     default:
       return copy;
   }
+}
+
+function createdAtMs(product: Product): number {
+  const ms = product.createdAt ? Date.parse(product.createdAt) : NaN;
+  return Number.isNaN(ms) ? 0 : ms;
 }
 
 /** Slices the list for the given 1-based page. */

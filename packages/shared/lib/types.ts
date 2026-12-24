@@ -65,6 +65,8 @@ export interface Product {
   readonly collectionPosition?: number;
   /** Video URL (e.g. TikTok) showcasing this product, if any. */
   readonly videoUrl?: string;
+  /** ISO timestamp the product was created (from the API); absent for bundled fallback data. */
+  readonly createdAt?: string;
 }
 
 export interface Testimonial {

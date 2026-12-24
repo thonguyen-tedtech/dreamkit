@@ -2,10 +2,11 @@
 
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
+import { sortProducts } from "@/lib/catalog";
 
 export function HeroProducts() {
   const { products, isHydrated } = useStore();
-  const heroProducts = products.slice(0, 3);
+  const heroProducts = sortProducts(products, "latest").slice(0, 3);
 
   if (!isHydrated || heroProducts.length === 0) {
     return null;

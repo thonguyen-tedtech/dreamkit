@@ -60,6 +60,21 @@ describe("sortProducts", () => {
   it("floats new items first for 'latest'", () => {
     expect(sortProducts(PRODUCTS, "latest")[0].id).toBe("b");
   });
+
+  it("orders by creation time, newest first, after the new flag", () => {
+    const products = [
+      makeProduct({ id: "old", createdAt: "2026-01-01T00:00:00Z" }),
+      makeProduct({ id: "none" }),
+      makeProduct({ id: "newest", createdAt: "2026-12-01T00:00:00Z" }),
+      makeProduct({ id: "flagged", isNew: true, createdAt: "2025-01-01T00:00:00Z" }),
+    ];
+    expect(sortProducts(products, "latest").map((p) => p.id)).toEqual([
+      "flagged",
+      "newest",
+      "old",
+      "none",
+    ]);
+  });
 });
 
 describe("pagination", () => {

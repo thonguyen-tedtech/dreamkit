@@ -7,11 +7,12 @@ import { SectionHeading } from "@dreamkit/shared/components/ui/section-heading";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { useProductFilter } from "@/hooks/use-product-filter";
 import { FILTER_COLORS } from "@dreamkit/shared/lib/products";
+import { sortProducts } from "@/lib/catalog";
 
 export function ShopSection() {
   const { products, isHydrated } = useStore();
   const { activeColors, filteredProducts, toggleColor, clearFilters, isFiltering } =
-    useProductFilter(products.slice(0, 8));
+    useProductFilter(sortProducts(products, "latest").slice(0, 8));
 
   return (
     <section id="shop" className="scroll-mt-32 py-20 lg:py-28">

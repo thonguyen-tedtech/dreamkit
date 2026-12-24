@@ -131,6 +131,7 @@ export function mapApiProductToProduct(apiProduct: ApiProduct): Product | null {
     collectionName: apiProduct.collectionName,
     collectionPosition: apiProduct.collectionPosition,
     videoUrl: apiProduct.videoUrl,
+    createdAt: apiProduct.createdAt,
   };
 }
 

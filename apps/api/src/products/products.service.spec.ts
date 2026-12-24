@@ -180,7 +180,7 @@ describe('ProductsService', () => {
       const result = await service.findAll({ page: 1, limit: 20 });
 
       expect(mockProductRepository.findAndCount).toHaveBeenCalledWith({
-        order: { createdAt: 'DESC' },
+        order: { createdAt: 'DESC', id: 'ASC' },
         skip: 0,
         take: 20,
       });
