@@ -20,12 +20,10 @@ FROM deps AS build
 # NEXT_PUBLIC_* values are inlined into the client bundle, and the /api proxy
 # rewrite is resolved at build time, so these are build arguments.
 ARG API_PROXY_URL=http://api:18000
-ARG NEXT_PUBLIC_API_URL=
 ARG NEXT_PUBLIC_UPLOADS_URL=
 ARG NEXT_PUBLIC_WEB_URL=http://localhost:13000
 ARG NEXT_PUBLIC_ADMIN_URL=http://localhost:13001
 ENV API_PROXY_URL=$API_PROXY_URL \
-    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_UPLOADS_URL=$NEXT_PUBLIC_UPLOADS_URL \
     NEXT_PUBLIC_WEB_URL=$NEXT_PUBLIC_WEB_URL \
     NEXT_PUBLIC_ADMIN_URL=$NEXT_PUBLIC_ADMIN_URL

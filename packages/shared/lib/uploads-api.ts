@@ -38,6 +38,13 @@ export async function uploadImageApi(file: File): Promise<UploadImageResult> {
   });
 
   if (!result.ok) {
+    if (result.status === 401) {
+      return {
+        ok: false,
+        status: 401,
+        message: "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại rồi thử tải ảnh.",
+      };
+    }
     return result;
   }
   return { ok: true, url: result.data.url, key: result.data.key };

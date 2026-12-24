@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   // shared workspace package.
   outputFileTracingRoot: path.join(__dirname, "../.."),
   transpilePackages: ["@dreamkit/shared"],
+  // The browser sends the admin session cookie through the same-origin rewrite.
+  env: { NEXT_PUBLIC_API_URL: "" },
   trailingSlash: true,
   poweredByHeader: false,
   async headers() {

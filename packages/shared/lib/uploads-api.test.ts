@@ -56,6 +56,19 @@ describe("uploadImageApi", () => {
     });
   });
 
+  it("asks the admin to sign in again when authentication fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(
+      { message: "Unauthorized" },
+      { status: 401 },
+    )));
+
+    expect(await uploadImageApi(file())).toEqual({
+      ok: false,
+      status: 401,
+      message: "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại rồi thử tải ảnh.",
+    });
+  });
+
   it("does not call the API for invalid files", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
