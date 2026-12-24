@@ -17,8 +17,13 @@ export type ColorKey =
   | "cream"
   | "pink";
 
-/** Product type facet ("Loại"). */
-export type ProductType = "set" | "jersey" | "polo";
+/**
+ * Catalogue categories ("Danh mục catalog"), in catalogue tab order. Mirrors
+ * the API's ProductType enum; display names are TYPE_LABELS.
+ */
+export const PRODUCT_TYPES = ["set", "jersey", "polo", "club"] as const;
+
+export type ProductType = (typeof PRODUCT_TYPES)[number];
 
 export interface ColorMeta {
   /** Vietnamese label shown in the UI (matches the original storefront). */

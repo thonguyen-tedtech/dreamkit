@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   IsArray,
@@ -16,6 +16,10 @@ import {
 import { ProductType } from '../../common/enums/product-type.enum';
 import { ProductImageDto } from './product-image.dto';
 
+/** A blank optional text field means "none": it is stored as null, clearing any old value. */
+const blankToNull = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' && value.trim() === '' ? null : value;
+
 export class CreateProductDto {
   @ApiProperty({
     example: 'Set quần áo bóng đá Concept Da Nang Storm Green',
@@ -28,11 +32,6 @@ export class CreateProductDto {
   @IsNumber()
   @Min(0)
   price: number;
-
-  @ApiProperty({ example: 'Set quần áo bóng đá' })
-  @IsString()
-  @IsNotEmpty()
-  category: string;
 
   @ApiProperty({ example: ['green', 'black'], type: [String] })
   @IsArray()
@@ -50,7 +49,12 @@ export class CreateProductDto {
   @IsNotEmpty()
   image: string;
 
-  @ApiProperty({ enum: ProductType, example: ProductType.Set })
+  @ApiProperty({
+    enum: ProductType,
+    example: ProductType.Set,
+    description:
+      "Catalogue category (tab). The product's `category` name is derived from it.",
+  })
   @IsEnum(ProductType)
   type: ProductType;
 
@@ -72,11 +76,16 @@ export class CreateProductDto {
   @Type(() => ProductImageDto)
   images?: ProductImageDto[];
 
-  @ApiPropertyOptional({ example: 'Storm Collection' })
+  @ApiPropertyOptional({
+    example: 'Storm Collection',
+    nullable: true,
+    description: 'Blank or null removes the product from its collection.',
+  })
+  @Transform(blankToNull)
   @IsString()
   @IsNotEmpty()
   @IsOptional()
-  collectionName?: string;
+  collectionName?: string | null;
 
   @ApiPropertyOptional({ example: 0, minimum: 0 })
   @IsInt()
@@ -86,11 +95,14 @@ export class CreateProductDto {
 
   @ApiPropertyOptional({
     example: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    nullable: true,
+    description: 'Blank or null removes the video.',
   })
+  @Transform(blankToNull)
   @IsString()
   @IsNotEmpty()
   @IsOptional()
-  videoUrl?: string;
+  videoUrl?: string | null;
 
   @ApiPropertyOptional({ example: true })
   @IsBoolean()

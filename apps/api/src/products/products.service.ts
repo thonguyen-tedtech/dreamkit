@@ -14,6 +14,7 @@ import {
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
+import { PRODUCT_TYPE_LABELS } from '../common/enums/product-type.enum';
 
 type PositionedImageDto = { url: string; color: string; position?: number };
 type PositionedImage = ProductImage;
@@ -48,6 +49,7 @@ export class ProductsService {
     const savedProduct = await this.productRepository.save(
       this.productRepository.create({
         ...productData,
+        category: PRODUCT_TYPE_LABELS[productData.type],
         isNew: createProductDto.isNew ?? false,
         stock: createProductDto.stock ?? 0,
       }),
@@ -113,6 +115,7 @@ export class ProductsService {
 
     const product = await this.findOne(id);
     Object.assign(product, productData);
+    product.category = PRODUCT_TYPE_LABELS[product.type];
     const savedProduct = await this.productRepository.save(product);
 
     if (images) {

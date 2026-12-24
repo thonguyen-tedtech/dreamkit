@@ -26,10 +26,12 @@ export const COLOR_META: Readonly<Record<ColorKey, ColorMeta>> = {
 };
 
 /** Product type labels ("Loại" facet). */
+/** Catalogue category names; also each product's `category`, which the API derives from its type. */
 export const TYPE_LABELS: Readonly<Record<ProductType, string>> = {
   jersey: "Áo Jersey",
   polo: "Áo polo",
   set: "Set quần áo bóng đá",
+  club: "Áo đấu CLB",
 };
 
 /** Colours surfaced in the primary filter row (mirrors the source site). */

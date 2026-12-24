@@ -1,10 +1,11 @@
 import { slugifyProductId } from "@dreamkit/shared/lib/product-admin";
+import { PRODUCT_TYPES } from "@dreamkit/shared/lib/types";
 import type { CatalogueCollection, CatalogueItem, ColorKey, Product, ProductType } from "@dreamkit/shared/lib/types";
 
 const CATALOGUE_IMAGES = "/images/catalogue";
 
-/** Fixed order of the catalogue page's category tabs. */
-export const CATALOGUE_TYPE_TABS: readonly ProductType[] = ["set", "jersey", "polo"];
+/** The catalogue page's category tabs: one per catalogue category, in enum order. */
+export const CATALOGUE_TYPE_TABS: readonly ProductType[] = PRODUCT_TYPES;
 
 function item(
   id: string,

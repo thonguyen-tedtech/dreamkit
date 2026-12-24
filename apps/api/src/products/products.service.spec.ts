@@ -25,7 +25,6 @@ describe('ProductsService', () => {
   const createDto: CreateProductDto = {
     name: 'Test Product',
     price: 210_000,
-    category: 'Set quần áo bóng đá',
     colors: ['green'],
     primaryColor: 'green',
     image: '/uploads/test.jpg',
@@ -36,6 +35,7 @@ describe('ProductsService', () => {
   const savedProduct = {
     id: PRODUCT_ID,
     ...createDto,
+    category: 'Set quần áo bóng đá',
     isNew: false,
   };
 
@@ -100,6 +100,14 @@ describe('ProductsService', () => {
       const result = await service.create(createDto);
 
       expect(result).toEqual(savedProduct);
+    });
+
+    it('derives the category name from the type', async () => {
+      await service.create({ ...createDto, type: ProductType.Club });
+
+      expect(mockProductRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'club', category: 'Áo đấu CLB' }),
+      );
     });
 
     it('passes collectionName through to the product repository', async () => {
@@ -268,6 +276,16 @@ describe('ProductsService', () => {
         NotFoundException,
       );
       expect(mockProductRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('renames the category when the type changes', async () => {
+      mockProductRepository.findOneBy.mockResolvedValue({ ...savedProduct });
+
+      await service.update(PRODUCT_ID, { type: ProductType.Polo });
+
+      expect(mockProductRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'polo', category: 'Áo polo' }),
+      );
     });
 
     it('updates product when id exists', async () => {

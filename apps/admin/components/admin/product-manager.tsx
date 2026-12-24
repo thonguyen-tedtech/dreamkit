@@ -19,7 +19,8 @@ import {
   updateProductApi,
   type ProductInput,
 } from "@dreamkit/shared/lib/products-api";
-import { formatPrice } from "@dreamkit/shared/lib/products";
+import { TYPE_LABELS, formatPrice } from "@dreamkit/shared/lib/products";
+import { PRODUCT_TYPES } from "@dreamkit/shared/lib/types";
 import type { ColorKey, Product, ProductType } from "@dreamkit/shared/lib/types";
 import { cn } from "@dreamkit/shared/lib/cn";
 
@@ -27,7 +28,7 @@ const EMPTY_PRODUCT: Product = {
   id: "",
   name: "",
   price: 210_000,
-  category: "Set quần áo bóng đá",
+  category: TYPE_LABELS.set,
   colors: ["black"],
   primaryColor: "black",
   image: "",
@@ -42,7 +43,6 @@ const EMPTY_PRODUCT: Product = {
 };
 
 const COLOR_OPTIONS = Object.keys(COLOR_META) as ColorKey[];
-const TYPE_OPTIONS: ProductType[] = ["set", "jersey", "polo"];
 
 function toInput(product: Product): ProductInput {
   const images = (product.images ?? []).map((entry, index) => ({
@@ -54,7 +54,6 @@ function toInput(product: Product): ProductInput {
   return {
     name: product.name,
     price: product.price,
-    category: product.category,
     colors: product.colors,
     primaryColor: product.primaryColor,
     image: images[0]?.url ?? product.image,
@@ -420,12 +419,20 @@ export function ProductManager() {
                 />
               </Field>
             </div>
-            <Field label="Danh mục" error={errors.category}>
-              <input
-                value={draft.category}
-                onChange={(event) => updateDraft("category", event.target.value)}
+            <Field label="Danh mục catalog" error={errors.type}>
+              <select
+                value={draft.type}
+                onChange={(event) =>
+                  updateDraft("type", event.target.value as ProductType)
+                }
                 className={INPUT_CLASS}
-              />
+              >
+                {PRODUCT_TYPES.map((option) => (
+                  <option key={option} value={option}>
+                    {TYPE_LABELS[option]}
+                  </option>
+                ))}
+              </select>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Tên bộ sưu tập" error={errors.collectionName}>
@@ -552,21 +559,6 @@ export function ProductManager() {
                   <ImageUploadButton onUploaded={appendImage} />
                 </div>
               </div>
-            </Field>
-            <Field label="Loại" error={errors.type}>
-              <select
-                value={draft.type}
-                onChange={(event) =>
-                  updateDraft("type", event.target.value as ProductType)
-                }
-                className={INPUT_CLASS}
-              >
-                {TYPE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
             </Field>
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input

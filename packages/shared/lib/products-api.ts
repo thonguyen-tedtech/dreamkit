@@ -1,4 +1,5 @@
 import { apiFetch } from "./api-client";
+import { PRODUCT_TYPES as PRODUCT_TYPE_LIST } from "./types";
 import type { ColorKey, Product, ProductImage, ProductType } from "./types";
 
 const UPLOADS_ORIGIN =
@@ -18,7 +19,7 @@ const COLOR_KEYS = new Set<ColorKey>([
   "pink",
 ]);
 
-const PRODUCT_TYPES = new Set<ProductType>(["set", "jersey", "polo"]);
+const PRODUCT_TYPES = new Set<ProductType>(PRODUCT_TYPE_LIST);
 
 /** Product image shape returned by the NestJS products API. */
 export interface ApiProductImage {
@@ -133,8 +134,8 @@ export function mapApiProductToProduct(apiProduct: ApiProduct): Product | null {
   };
 }
 
-/** Fields the admin form can create or update a product with. */
-export type ProductInput = Omit<Product, "id">;
+/** Fields the admin form can create or update a product with. `category` is derived from `type` by the API. */
+export type ProductInput = Omit<Product, "id" | "category">;
 
 export interface ProductMutationSuccess {
   readonly ok: true;

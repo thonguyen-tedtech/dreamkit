@@ -1,4 +1,5 @@
-import type { ColorKey, Product, ProductType } from "./types";
+import { PRODUCT_TYPES } from "./types";
+import type { ColorKey, Product } from "./types";
 
 export type ProductField = keyof Product;
 
@@ -17,8 +18,6 @@ const COLOR_KEYS: readonly ColorKey[] = [
   "cream",
   "pink",
 ];
-
-const PRODUCT_TYPES: readonly ProductType[] = ["set", "jersey", "polo"];
 
 export function slugifyProductId(name: string): string {
   return name
@@ -66,10 +65,6 @@ export function validateProduct(product: Product): ProductFieldErrors {
     errors.price = "Giá phải là số không âm";
   }
 
-  if (!product.category.trim()) {
-    errors.category = "Danh mục là bắt buộc";
-  }
-
   if (!product.images || product.images.length === 0) {
     errors.images = "Cần ít nhất một ảnh sản phẩm";
   } else if (
@@ -92,7 +87,7 @@ export function validateProduct(product: Product): ProductFieldErrors {
   }
 
   if (!PRODUCT_TYPES.includes(product.type)) {
-    errors.type = "Loại sản phẩm không hợp lệ";
+    errors.type = "Danh mục catalog không hợp lệ";
   }
 
   if (

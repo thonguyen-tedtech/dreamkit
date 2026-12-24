@@ -15,7 +15,6 @@ const BCRYPT_SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
 const productPayload = {
   name: 'RBAC Widget',
   price: 210_000,
-  category: 'Set quần áo bóng đá',
   colors: ['blue'],
   primaryColor: 'blue',
   image: '/uploads/rbac-test.jpg',
@@ -164,7 +163,6 @@ describe('Products RBAC (e2e)', () => {
       .send({
         name: 'Test Product',
         price: 210_000,
-        category: 'Set quần áo bóng đá',
         colors: ['green'],
         primaryColor: 'green',
         image: '/uploads/test.jpg',

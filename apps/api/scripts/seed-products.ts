@@ -1,4 +1,5 @@
 import AppDataSource from '../src/database/data-source';
+import { PRODUCT_TYPE_LABELS } from '../src/common/enums/product-type.enum';
 import { Product } from '../src/products/entities/product.entity';
 import { PRODUCT_SEED_DATA } from './data/products.seed';
 
@@ -15,7 +16,7 @@ async function seedProducts() {
       id: item.id,
       name: item.name,
       price: item.price,
-      category: item.category,
+      category: PRODUCT_TYPE_LABELS[item.type],
       colors: item.colors,
       primaryColor: item.primaryColor,
       image: `${UPLOADS_BASE_URL}${item.imagePath}`,
