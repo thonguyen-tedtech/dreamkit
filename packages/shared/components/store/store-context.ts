@@ -6,12 +6,16 @@ import type { Order, OrderStatus, Product } from "../../lib/types";
 
 export interface StoreContextValue {
   readonly products: readonly Product[];
-  readonly orders: readonly Order[];
   readonly isHydrated: boolean;
   readonly productsError: string | null;
-  readonly ordersError: string | null;
+  /**
+   * Bumped after every order change made through the store (and by
+   * refreshOrders). Order lists are fetched page by page with fetchOrdersApi
+   * and refetch when this changes.
+   */
+  readonly ordersVersion: number;
   readonly refreshProducts: () => Promise<void>;
-  readonly refreshOrders: () => Promise<void>;
+  readonly refreshOrders: () => void;
   readonly createOrder: (input: CreateOrderInput) => Promise<Order | null>;
   readonly updateOrderStatus: (
     id: string,

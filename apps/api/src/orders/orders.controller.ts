@@ -8,6 +8,7 @@ import {
   Param,
   Delete,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { ParseSnowflakePipe } from '../common/snowflake';
 import {
@@ -33,6 +34,7 @@ import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ImportOrdersDto } from './dto/import-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
+import { ListOrdersQueryDto } from './dto/list-orders-query.dto';
 
 @ApiTags('Orders')
 @ApiBearerAuth(BEARER_AUTH_SCHEME)
@@ -83,11 +85,28 @@ export class OrdersController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List orders (member: own orders, admin: all)' })
-  @ApiOkResponse({ description: 'Order list' })
+  @ApiOperation({
+    summary: 'List orders, paginated (member: own orders, admin: all)',
+    description:
+      'Newest first. Optional filters: q (code, name, email, phone digits), status, isPaid, paymentMethod, orderType, from/to (createdAt).',
+  })
+  @ApiOkResponse({ description: '{ data: Order[], meta: PaginationMeta }' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
-  findAll(@CurrentUser() user: User) {
-    return this.ordersService.findAll(user);
+  findAll(@CurrentUser() user: User, @Query() query: ListOrdersQueryDto) {
+    return this.ordersService.findAll(user, query);
+  }
+
+  @Roles(UserRole.Admin)
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Order counts and revenue for the dashboard (admin)',
+    description:
+      'revenue sums totalAmount of every order that is not cancelled.',
+  })
+  @ApiOkResponse({ description: '{ total, pending, revenue }' })
+  @ApiForbiddenResponse({ description: 'Admin role required' })
+  summary() {
+    return this.ordersService.summary();
   }
 
   @Get(':id')

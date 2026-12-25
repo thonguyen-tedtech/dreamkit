@@ -198,9 +198,32 @@ export async function trackOrderByHashApi(hash: string): Promise<OrderMutationRe
   return { ok: true, order: mapApiOrderToOrder(result.data) };
 }
 
+/** Filters and page for the order list; every field is optional. */
+export interface ListOrdersQuery {
+  readonly page?: number;
+  readonly limit?: number;
+  /** Order code, customer name or email (accents ignored), or 3+ phone digits. */
+  readonly q?: string;
+  readonly status?: OrderStatus;
+  readonly isPaid?: boolean;
+  readonly paymentMethod?: PaymentMethod;
+  readonly orderType?: OrderType;
+  /** ISO date-times bounding createdAt (inclusive). */
+  readonly from?: string;
+  readonly to?: string;
+}
+
+export interface OrdersPageMeta {
+  readonly page: number;
+  readonly limit: number;
+  readonly total: number;
+  readonly totalPages: number;
+}
+
 export interface FetchOrdersSuccess {
   readonly ok: true;
   readonly orders: readonly Order[];
+  readonly meta: OrdersPageMeta;
 }
 
 export interface FetchOrdersFailure {
@@ -210,17 +233,47 @@ export interface FetchOrdersFailure {
 
 export type FetchOrdersResult = FetchOrdersSuccess | FetchOrdersFailure;
 
-/** Lists orders for the signed-in account (every order if admin). Requires the session cookie. */
-export async function fetchOrdersApi(): Promise<FetchOrdersResult> {
-  const result = await apiFetch<readonly ApiOrder[]>("/api/orders", {
-    method: "GET",
-  });
+function ordersQueryString(query: ListOrdersQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/**
+ * One page of orders for the signed-in account (every order if admin),
+ * newest first. Requires the session cookie.
+ */
+export async function fetchOrdersApi(query: ListOrdersQuery = {}): Promise<FetchOrdersResult> {
+  const result = await apiFetch<{ readonly data: readonly ApiOrder[]; readonly meta: OrdersPageMeta }>(
+    `/api/orders${ordersQueryString(query)}`,
+    { method: "GET" },
+  );
 
   if (!result.ok) {
     return { ok: false, message: result.message };
   }
 
-  return { ok: true, orders: result.data.map(mapApiOrderToOrder) };
+  return { ok: true, orders: result.data.data.map(mapApiOrderToOrder), meta: result.data.meta };
+}
+
+export interface OrderSummary {
+  readonly total: number;
+  readonly pending: number;
+  /** Sum over orders that are not cancelled. */
+  readonly revenue: number;
+}
+
+export type FetchOrderSummaryResult =
+  | { readonly ok: true; readonly summary: OrderSummary }
+  | { readonly ok: false; readonly message: string };
+
+/** Dashboard counts and revenue over every order. Admin only. */
+export async function fetchOrderSummaryApi(): Promise<FetchOrderSummaryResult> {
+  const result = await apiFetch<OrderSummary>("/api/orders/summary", { method: "GET" });
+  return result.ok ? { ok: true, summary: result.data } : { ok: false, message: result.message };
 }
 
 export interface UpdateOrderInput {

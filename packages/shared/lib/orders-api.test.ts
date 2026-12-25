@@ -201,12 +201,14 @@ describe("fetchOrdersApi", () => {
     vi.unstubAllGlobals();
   });
 
-  it("maps a raw array of orders", async () => {
+  const META = { page: 2, limit: 10, total: 11, totalPages: 2 };
+
+  it("maps one page of orders with its metadata", async () => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => [API_ORDER],
+      json: async () => ({ data: [API_ORDER], meta: META }),
     });
 
     const result = await fetchOrdersApi();
@@ -215,11 +217,24 @@ describe("fetchOrdersApi", () => {
     if (result.ok) {
       expect(result.orders).toHaveLength(1);
       expect(result.orders[0]?.id).toBe(API_ORDER.id);
+      expect(result.meta).toEqual(META);
     }
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/api\/orders$/);
     expect(init.credentials).toBe("same-origin");
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+
+  it("sends the page and filters, leaving out empty ones", async () => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [], meta: META }) });
+
+    await fetchOrdersApi({ page: 2, limit: 10, q: "Nguyễn", status: "pending", isPaid: false, orderType: undefined, from: "" });
+
+    const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const params = new URL(url, "http://x").searchParams;
+    expect(Object.fromEntries(params)).toEqual({ page: "2", limit: "10", q: "Nguyễn", status: "pending", isPaid: "false" });
   });
 });
 

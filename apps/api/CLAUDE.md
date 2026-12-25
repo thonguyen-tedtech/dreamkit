@@ -46,7 +46,7 @@ Unit specs mock repositories with `getRepositoryToken(Entity)` and the DataSourc
 
 ### Pagination convention
 
-List endpoints share `PaginatedResult<T>` / `PaginationMeta` (`src/common/interfaces/paginated-result.interface.ts`): a `ListXQueryDto` with `page` (default 1) and `limit` (default 20, max 100, both `@Type(() => Number)` + validated), and a service method that calls `repository.findAndCount({ order, skip, take })` and wraps it with `toPaginatedResult` (`src/common/pagination.util.ts`), returning `{ data, meta }`. See `ProductsService.findAll` / `ContactsService.findAll` for the reference implementation before adding a new list endpoint.
+List endpoints share `PaginatedResult<T>` / `PaginationMeta` (`src/common/interfaces/paginated-result.interface.ts`): a `ListXQueryDto` with `page` (default 1) and `limit` (default 20, max 100, both `@Type(() => Number)` + validated), and a service method that calls `repository.findAndCount({ order, skip, take })` and wraps it with `toPaginatedResult` (`src/common/pagination.util.ts`), returning `{ data, meta }`. See `ProductsService.findAll` / `ContactsService.findAll` for the reference implementation before adding a new list endpoint. `OrdersService.findAll` is the filtered variant: it pages ids with a query builder (search folds Vietnamese accents with `translate`, see `orders/utils/fold-vietnamese.util.ts`), then loads those orders with their relations; dashboard totals come from `GET /orders/summary`, not from the list.
 
 ### Swagger
 

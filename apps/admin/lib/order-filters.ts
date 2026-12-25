@@ -1,4 +1,5 @@
-import type { Order, OrderStatus, OrderType, PaymentMethod } from "@dreamkit/shared/lib/types";
+import type { ListOrdersQuery } from "@dreamkit/shared/lib/orders-api";
+import type { OrderStatus, OrderType, PaymentMethod } from "@dreamkit/shared/lib/types";
 
 export interface OrderFilters {
   /** Matches order code, customer name, phone or email. */
@@ -24,74 +25,28 @@ export const EMPTY_ORDER_FILTERS: OrderFilters = {
 
 export const ORDERS_PAGE_SIZE = 10;
 
-/** Lower-cases and strips Vietnamese diacritics so "nguyen" finds "Nguyễn". */
-function normalize(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase();
-}
-
 export function hasActiveFilters(filters: OrderFilters): boolean {
   return (Object.keys(EMPTY_ORDER_FILTERS) as (keyof OrderFilters)[]).some(
     (key) => filters[key].trim() !== EMPTY_ORDER_FILTERS[key],
   );
 }
 
-/** Orders matching every filter, newest first. */
-export function filterOrders(orders: readonly Order[], filters: OrderFilters): Order[] {
-  const query = normalize(filters.query.trim());
-  const digits = filters.query.replace(/\D/g, "");
-  const from = filters.from ? new Date(`${filters.from}T00:00:00`).getTime() : null;
-  const to = filters.to ? new Date(`${filters.to}T23:59:59.999`).getTime() : null;
-
-  return orders
-    .filter((order) => {
-      if (filters.status !== "all" && order.status !== filters.status) return false;
-      if (filters.paid === "paid" && !order.isPaid) return false;
-      if (filters.paid === "unpaid" && order.isPaid) return false;
-      if (filters.paymentMethod !== "all" && order.paymentMethod !== filters.paymentMethod) return false;
-      if (filters.orderType !== "all" && order.orderType !== filters.orderType) return false;
-
-      const createdAt = new Date(order.createdAt).getTime();
-      if (from !== null && createdAt < from) return false;
-      if (to !== null && createdAt > to) return false;
-
-      if (query) {
-        const text = normalize([order.hash, order.name, order.email].filter(Boolean).join(" "));
-        const phone = (order.phone ?? "").replace(/\D/g, "");
-        if (!text.includes(query) && !(digits.length >= 3 && phone.includes(digits))) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-}
-
-export interface Page<T> {
-  readonly items: T[];
-  readonly page: number;
-  readonly pageCount: number;
-  readonly total: number;
-  /** 1-based index of the first and last item shown (0 when empty). */
-  readonly start: number;
-  readonly end: number;
-}
-
-/** Slices one page, clamping `page` into range. */
-export function paginate<T>(items: readonly T[], page: number, pageSize = ORDERS_PAGE_SIZE): Page<T> {
-  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
-  const current = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);
-  const offset = (current - 1) * pageSize;
-  const slice = items.slice(offset, offset + pageSize);
+/**
+ * The API query for one page of the list. The date bounds are whole local
+ * days, sent as ISO instants so the server compares in the admin's timezone.
+ */
+export function toListOrdersQuery(filters: OrderFilters, page: number, limit = ORDERS_PAGE_SIZE): ListOrdersQuery {
+  const q = filters.query.trim();
   return {
-    items: slice,
-    page: current,
-    pageCount,
-    total: items.length,
-    start: slice.length ? offset + 1 : 0,
-    end: offset + slice.length,
+    page,
+    limit,
+    ...(q ? { q } : {}),
+    ...(filters.status !== "all" ? { status: filters.status } : {}),
+    ...(filters.paid !== "all" ? { isPaid: filters.paid === "paid" } : {}),
+    ...(filters.paymentMethod !== "all" ? { paymentMethod: filters.paymentMethod } : {}),
+    ...(filters.orderType !== "all" ? { orderType: filters.orderType } : {}),
+    ...(filters.from ? { from: new Date(`${filters.from}T00:00:00`).toISOString() } : {}),
+    ...(filters.to ? { to: new Date(`${filters.to}T23:59:59.999`).toISOString() } : {}),
   };
 }
 

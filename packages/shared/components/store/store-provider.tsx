@@ -5,7 +5,6 @@ import { useToast } from "../ui/toast-context";
 import {
   createOrderApi,
   deleteOrderApi,
-  fetchOrdersApi,
   updateOrderApi,
   type CreateOrderInput,
 } from "../../lib/orders-api";
@@ -15,24 +14,24 @@ import type { Order, OrderStatus, Product } from "../../lib/types";
 import { StoreContext, type StoreContextValue } from "./store-context";
 
 /**
- * Central client store for the backend-hosted product catalogue and orders.
- * Listing and managing orders needs a signed-in admin (the browser sends the
+ * Central client store for the backend-hosted product catalogue and order
+ * changes (lists are fetched page by page with fetchOrdersApi). Managing
+ * orders needs a signed-in admin (the browser sends the
  * API's HttpOnly session cookie); otherwise the order list stays empty and new
  * orders are placed as guest orders.
  */
 interface StoreProviderProps {
   readonly children: ReactNode;
-  /** True for a signed-in admin (session cookie): loads and edits all orders. */
+  /** True for a signed-in admin (session cookie): edits orders. */
   readonly isAuthenticated?: boolean;
 }
 
 export function StoreProvider({ children, isAuthenticated = false }: StoreProviderProps) {
   const { showToast } = useToast();
   const [products, setProducts] = useState<readonly Product[]>([]);
-  const [orders, setOrders] = useState<readonly Order[]>([]);
+  const [ordersVersion, setOrdersVersion] = useState(0);
   const [isHydrated, setIsHydrated] = useState(false);
   const [productsError, setProductsError] = useState<string | null>(null);
-  const [ordersError, setOrdersError] = useState<string | null>(null);
 
   const refreshProducts = useCallback(async () => {
     const result = await fetchProductsApi();
@@ -48,23 +47,9 @@ export function StoreProvider({ children, isAuthenticated = false }: StoreProvid
     showToast(result.message, "error");
   }, [showToast]);
 
-  const refreshOrders = useCallback(async () => {
-    if (!isAuthenticated) {
-      setOrders([]);
-      setOrdersError(null);
-      return;
-    }
-
-    const result = await fetchOrdersApi();
-    if (result.ok) {
-      setOrders(result.orders);
-      setOrdersError(null);
-      return;
-    }
-
-    setOrders([]);
-    setOrdersError(result.message);
-  }, [isAuthenticated]);
+  const refreshOrders = useCallback(() => {
+    setOrdersVersion((version) => version + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,10 +68,6 @@ export function StoreProvider({ children, isAuthenticated = false }: StoreProvid
     };
   }, [refreshProducts]);
 
-  useEffect(() => {
-    void refreshOrders();
-  }, [refreshOrders]);
-
   const createOrderAction = useCallback(
     async (input: CreateOrderInput): Promise<Order | null> => {
       const result = await createOrderApi(input);
@@ -94,10 +75,10 @@ export function StoreProvider({ children, isAuthenticated = false }: StoreProvid
         showToast(result.message, "error");
         return null;
       }
-      setOrders((current) => [result.order, ...current]);
+      refreshOrders();
       return result.order;
     },
-    [isAuthenticated, showToast],
+    [isAuthenticated, refreshOrders, showToast],
   );
 
   const updateOrderStatusAction = useCallback(
@@ -110,10 +91,9 @@ export function StoreProvider({ children, isAuthenticated = false }: StoreProvid
         showToast(result.message, "error");
         return;
       }
-      const updated = result.order;
-      setOrders((current) => current.map((order) => (order.id === id ? updated : order)));
+      refreshOrders();
     },
-    [isAuthenticated, showToast],
+    [isAuthenticated, refreshOrders, showToast],
   );
 
   const setOrderPaidAction = useCallback(
@@ -126,11 +106,10 @@ export function StoreProvider({ children, isAuthenticated = false }: StoreProvid
         showToast(result.message, "error");
         return false;
       }
-      const updated = result.order;
-      setOrders((current) => current.map((order) => (order.id === id ? updated : order)));
+      refreshOrders();
       return true;
     },
-    [isAuthenticated, showToast],
+    [isAuthenticated, refreshOrders, showToast],
   );
 
   const deleteOrderAction = useCallback(
@@ -143,18 +122,17 @@ export function StoreProvider({ children, isAuthenticated = false }: StoreProvid
         showToast(result.message, "error");
         return;
       }
-      setOrders((current) => current.filter((order) => order.id !== id));
+      refreshOrders();
     },
-    [isAuthenticated, showToast],
+    [isAuthenticated, refreshOrders, showToast],
   );
 
   const value = useMemo<StoreContextValue>(
     () => ({
       products,
-      orders,
+      ordersVersion,
       isHydrated,
       productsError,
-      ordersError,
       refreshProducts,
       refreshOrders,
       createOrder: createOrderAction,
@@ -164,10 +142,9 @@ export function StoreProvider({ children, isAuthenticated = false }: StoreProvid
     }),
     [
       products,
-      orders,
+      ordersVersion,
       isHydrated,
       productsError,
-      ordersError,
       refreshProducts,
       refreshOrders,
       createOrderAction,

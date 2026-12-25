@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
 import { COLOR_META, formatPrice } from "@dreamkit/shared/lib/products";
-import { Spinner } from "@dreamkit/shared/components/ui/spinner";
+import { LoadingOverlay, Spinner } from "@dreamkit/shared/components/ui/spinner";
+import { fetchOrdersApi } from "@dreamkit/shared/lib/orders-api";
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUSES,
@@ -14,10 +15,10 @@ import {
 import type { ColorKey, Order, OrderStatus } from "@dreamkit/shared/lib/types";
 import {
   EMPTY_ORDER_FILTERS,
-  filterOrders,
   hasActiveFilters,
+  ORDERS_PAGE_SIZE,
   pageNumbers,
-  paginate,
+  toListOrdersQuery,
   type OrderFilters,
 } from "@/lib/order-filters";
 import { OrderCreateForm } from "./order-create-form";
@@ -38,16 +39,63 @@ const STATUS_BADGE_CLASS: Readonly<Record<OrderStatus, string>> = {
 
 const SECTION_TITLE_CLASS = "text-xs font-medium uppercase tracking-label text-muted";
 
+/** Wait this long after the last keystroke before searching. */
+const SEARCH_DEBOUNCE_MS = 300;
+
+interface OrdersPage {
+  readonly orders: readonly Order[];
+  readonly total: number;
+  readonly pageCount: number;
+}
+
 export function OrderManager() {
-  const { orders, deleteOrder } = useStore();
+  const { deleteOrder, ordersVersion } = useStore();
   const [isCreating, setIsCreating] = useState(false);
   const [filters, setFilters] = useState<OrderFilters>(EMPTY_ORDER_FILTERS);
+  const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [result, setResult] = useState<OrdersPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const listTopRef = useRef<HTMLDivElement>(null);
 
-  const filteredOrders = useMemo(() => filterOrders(orders, filters), [orders, filters]);
-  const current = paginate(filteredOrders, page);
-  const isFiltered = hasActiveFilters(filters);
+  // Search text reaches the filters (and the API) once typing pauses.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setFilters((previous) => (previous.query === query ? previous : { ...previous, query }));
+      setPage(1);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    void fetchOrdersApi(toListOrdersQuery(filters, page)).then((response) => {
+      if (cancelled) return;
+      if (response.ok) {
+        // A delete can empty the last page: step back to the new last one.
+        if (response.orders.length === 0 && page > 1 && response.meta.totalPages > 0) {
+          setPage(response.meta.totalPages);
+          return;
+        }
+        setResult({ orders: response.orders, total: response.meta.total, pageCount: response.meta.totalPages });
+        setError(null);
+      } else {
+        setError(response.message);
+      }
+      setIsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [filters, page, ordersVersion]);
+
+  const isFiltered = hasActiveFilters({ ...filters, query });
+  const total = result?.total ?? 0;
+  const pageCount = result?.pageCount ?? 0;
+  const start = total === 0 ? 0 : (page - 1) * ORDERS_PAGE_SIZE + 1;
+  const end = total === 0 ? 0 : start + (result?.orders.length ?? 0) - 1;
 
   function updateFilter<K extends keyof OrderFilters>(key: K, value: OrderFilters[K]) {
     setFilters((previous) => ({ ...previous, [key]: value }));
@@ -55,6 +103,7 @@ export function OrderManager() {
   }
 
   function resetFilters() {
+    setQuery("");
     setFilters(EMPTY_ORDER_FILTERS);
     setPage(1);
   }
@@ -101,8 +150,8 @@ export function OrderManager() {
           <span className={FILTER_LABEL_CLASS}>Tìm kiếm</span>
           <input
             type="search"
-            value={filters.query}
-            onChange={(event) => updateFilter("query", event.target.value)}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder="Mã đơn, tên, số điện thoại, email"
             className={FILTER_INPUT_CLASS}
           />
@@ -158,10 +207,11 @@ export function OrderManager() {
 
       <div className="-mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
         <p aria-live="polite">
-          {current.total === 0
-            ? "Không có đơn hàng"
-            : `Hiển thị ${current.start}–${current.end} trong ${current.total} đơn hàng`}
-          {isFiltered ? ` (lọc từ ${orders.length})` : ""}
+          {result === null
+            ? "Đang tải…"
+            : total === 0
+              ? "Không có đơn hàng"
+              : `Hiển thị ${start}–${end} trong ${total} đơn hàng`}
         </p>
         {isFiltered ? (
           <button
@@ -174,29 +224,37 @@ export function OrderManager() {
         ) : null}
       </div>
 
-      {orders.length === 0 ? (
-        <div className="rounded-card border border-dashed border-border py-20 text-center">
-          <p className="font-display text-2xl text-foreground">Chưa có đơn hàng</p>
-          <p className="mt-2 text-sm text-muted">
-            Đơn hàng sẽ xuất hiện khi khách thanh toán từ giỏ hàng.
-          </p>
+      {error ? (
+        <div role="alert" className="rounded-card border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {error}
         </div>
-      ) : current.total === 0 ? (
+      ) : null}
+
+      {result === null ? (
+        <LoadingOverlay label="Đang tải danh sách đơn hàng…" />
+      ) : total === 0 ? (
         <div className="rounded-card border border-dashed border-border py-16 text-center">
-          <p className="font-display text-2xl text-foreground">Không tìm thấy đơn hàng</p>
-          <p className="mt-2 text-sm text-muted">Thử đổi hoặc xoá bộ lọc.</p>
+          {isFiltered ? (
+            <>
+              <p className="font-display text-2xl text-foreground">Không tìm thấy đơn hàng</p>
+              <p className="mt-2 text-sm text-muted">Thử đổi hoặc xoá bộ lọc.</p>
+            </>
+          ) : (
+            <>
+              <p className="font-display text-2xl text-foreground">Chưa có đơn hàng</p>
+              <p className="mt-2 text-sm text-muted">Đơn hàng sẽ xuất hiện khi khách thanh toán từ giỏ hàng.</p>
+            </>
+          )}
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
-          {current.items.map((order) => (
+        <div className={`flex flex-col gap-6 transition-opacity ${isLoading ? "opacity-60" : ""}`} aria-busy={isLoading}>
+          {result.orders.map((order) => (
             <OrderRow key={order.id} order={order} onDelete={handleDelete} />
           ))}
         </div>
       )}
 
-      {current.pageCount > 1 ? (
-        <Pagination page={current.page} pageCount={current.pageCount} onChange={goToPage} />
-      ) : null}
+      {pageCount > 1 ? <Pagination page={page} pageCount={pageCount} onChange={goToPage} /> : null}
     </div>
   );
 }

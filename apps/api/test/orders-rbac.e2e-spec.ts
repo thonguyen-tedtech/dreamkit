@@ -429,7 +429,9 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .set('Authorization', `Bearer ${memberA.token}`)
         .expect(200);
 
-      const listAIds = (listA.body as OrderBody[]).map((o) => o.id);
+      const listAIds = (listA.body as { data: OrderBody[] }).data.map(
+        (o) => o.id,
+      );
       expect(listAIds).toContain(orderAId);
 
       const listB = await request(app.getHttpServer())
@@ -437,7 +439,9 @@ describe('Orders guest checkout & RBAC (e2e)', () => {
         .set('Authorization', `Bearer ${memberB.token}`)
         .expect(200);
 
-      const listBIds = (listB.body as OrderBody[]).map((o) => o.id);
+      const listBIds = (listB.body as { data: OrderBody[] }).data.map(
+        (o) => o.id,
+      );
       expect(listBIds).not.toContain(orderAId);
 
       await request(app.getHttpServer())

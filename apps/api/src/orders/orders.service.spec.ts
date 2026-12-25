@@ -106,6 +106,7 @@ describe('OrdersService', () => {
 
   const mockOrderRepository = {
     find: jest.fn(),
+    createQueryBuilder: jest.fn(),
     findOne: jest.fn(),
     findOneBy: jest.fn(),
     update: jest.fn(),
@@ -813,7 +814,19 @@ describe('OrdersService', () => {
         },
       ]);
 
-      const [order] = await service.findAll(adminUser);
+      mockOrderRepository.createQueryBuilder.mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[{ id: 'order-1' }], 1]),
+      });
+
+      const {
+        data: [order],
+      } = await service.findAll(adminUser);
 
       expect(order.items.map((item) => item.image)).toEqual([
         'blue.webp',
@@ -827,30 +840,138 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('summary', () => {
+    it('counts orders and sums revenue without cancelled orders', async () => {
+      const qb: Record<string, jest.Mock> = {};
+      for (const method of ['select', 'addSelect', 'setParameters']) {
+        qb[method] = jest.fn(() => qb);
+      }
+      qb.getRawOne = jest.fn(() =>
+        Promise.resolve({ total: '31', pending: '4', revenue: '16745000' }),
+      );
+      mockOrderRepository.createQueryBuilder.mockReturnValue(qb);
+
+      await expect(service.summary()).resolves.toEqual({
+        total: 31,
+        pending: 4,
+        revenue: 16745000,
+      });
+      expect(qb.setParameters).toHaveBeenCalledWith({
+        pending: OrderStatus.PENDING,
+        cancelled: OrderStatus.CANCELLED,
+      });
+    });
+  });
+
   describe('findAll', () => {
-    it('returns all orders for an admin', async () => {
+    /** Fake query builder: records every filter and returns the given ids. */
+    function mockIdQuery(ids: string[], total = ids.length) {
+      const calls: { where: string[]; params: Record<string, unknown> } = {
+        where: [],
+        params: {},
+      };
+      const qb: Record<string, jest.Mock> = {};
+      for (const method of [
+        'select',
+        'orderBy',
+        'addOrderBy',
+        'skip',
+        'take',
+      ]) {
+        qb[method] = jest.fn(() => qb);
+      }
+      qb.andWhere = jest.fn(
+        (sql: string, params: Record<string, unknown> = {}) => {
+          calls.where.push(sql);
+          Object.assign(calls.params, params);
+          return qb;
+        },
+      );
+      qb.getManyAndCount = jest.fn(() =>
+        Promise.resolve([ids.map((id) => ({ id })), total]),
+      );
+      mockOrderRepository.createQueryBuilder.mockReturnValue(qb);
+      return { qb, calls };
+    }
+
+    it("returns one page of an admin's orders with metadata", async () => {
+      const { qb, calls } = mockIdQuery(['order-1'], 21);
       mockOrderRepository.find.mockResolvedValue([{ ...savedOrder }]);
 
-      await service.findAll(adminUser);
+      const result = await service.findAll(adminUser, { page: 2, limit: 10 });
 
-      expect(mockOrderRepository.find).toHaveBeenCalledWith({
-        where: {},
-        relations: ORDER_RELATIONS,
-        order: { createdAt: 'DESC', items: { position: 'ASC' } },
+      expect(qb.skip).toHaveBeenCalledWith(10);
+      expect(qb.take).toHaveBeenCalledWith(10);
+      expect(calls.where).toEqual([]);
+      expect(mockOrderRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ relations: ORDER_RELATIONS }),
+      );
+      expect(result.meta).toEqual({
+        page: 2,
+        limit: 10,
+        total: 21,
+        totalPages: 3,
       });
+      expect(result.data).toHaveLength(1);
     });
 
     it('filters to own orders for a member', async () => {
-      mockOrderRepository.find.mockResolvedValue([{ ...savedOrder }]);
+      const { calls } = mockIdQuery([]);
 
-      await service.findAll(memberUser);
+      const result = await service.findAll(memberUser);
 
-      expect(mockOrderRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: memberUser.id } }),
-      );
+      expect(calls.where).toEqual(['o.userId = :userId']);
+      expect(calls.params).toEqual({ userId: memberUser.id });
+      expect(mockOrderRepository.find).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        data: [],
+        meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+      });
+    });
+
+    it('applies every filter, matching text without accents and phone by digits', async () => {
+      const { calls } = mockIdQuery([]);
+
+      await service.findAll(adminUser, {
+        q: ' Nguyễn 090 ',
+        status: OrderStatus.PENDING,
+        isPaid: false,
+        paymentMethod: PaymentMethod.Bank,
+        orderType: OrderType.Team,
+        from: '2026-08-01T00:00:00.000Z',
+        to: '2026-08-31T23:59:59.999Z',
+      });
+
+      expect(calls.where.slice(0, 6)).toEqual([
+        'o.status = :status',
+        'o.isPaid = :isPaid',
+        'o.paymentMethod = :paymentMethod',
+        'o.orderType = :orderType',
+        'o.createdAt >= :from',
+        'o.createdAt <= :to',
+      ]);
+      expect(calls.where[6]).toContain('LIKE :text');
+      expect(calls.where[6]).toContain('LIKE :digits');
+      expect(calls.params).toMatchObject({
+        status: OrderStatus.PENDING,
+        isPaid: false,
+        text: '%nguyen 090%',
+        digits: '%090%',
+        from: new Date('2026-08-01T00:00:00.000Z'),
+      });
+    });
+
+    it('treats LIKE wildcards in the search literally and skips the phone match under 3 digits', async () => {
+      const { calls } = mockIdQuery([]);
+
+      await service.findAll(adminUser, { q: 'a%_b 12' });
+
+      expect(calls.params.text).toBe('%a\\%\\_b 12%');
+      expect(calls.where[0]).not.toContain(':digits');
     });
 
     it('strips private fields from the populated user', async () => {
+      mockIdQuery(['order-1']);
       mockOrderRepository.find.mockResolvedValue([
         {
           id: 'order-1',
@@ -862,7 +983,9 @@ describe('OrdersService', () => {
         },
       ]);
 
-      const [order] = await service.findAll(adminUser);
+      const {
+        data: [order],
+      } = await service.findAll(adminUser);
 
       expect(order.user).toEqual({ id: 'user-1', email: 'a@b.c' });
     });

@@ -30,6 +30,18 @@ import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ImportOrderDto } from './dto/import-order.dto';
+import {
+  DEFAULT_ORDER_LIMIT,
+  DEFAULT_ORDER_PAGE,
+  ListOrdersQueryDto,
+} from './dto/list-orders-query.dto';
+import {
+  escapeLike,
+  foldVietnamese,
+  foldVietnameseSql,
+} from './utils/fold-vietnamese.util';
+import { PaginatedResult } from '../common/interfaces/paginated-result.interface';
+import { toPaginatedResult } from '../common/pagination.util';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { Order, OrderItem } from './entities/order.entity';
 import { generateOrderHash } from './utils/generate-order-hash.util';
@@ -70,6 +82,13 @@ type OrderItemInput = Pick<
   | 'fulfillmentStatus'
   | 'customizationDetails'
 >;
+
+export interface OrderSummary {
+  readonly total: number;
+  readonly pending: number;
+  /** Sum of totalAmount over orders that are not cancelled. */
+  readonly revenue: number;
+}
 
 @Injectable()
 export class OrdersService {
@@ -387,17 +406,105 @@ export class OrdersService {
     });
   }
 
-  async findAll(currentUser: User): Promise<OrderResponse[]> {
-    const where: FindOptionsWhere<Order> =
-      currentUser.role === UserRole.Admin ? {} : { userId: currentUser.id };
+  /**
+   * One page of orders, newest first, matching every filter given. Members
+   * only ever see their own. Ids are paged first (filters touch only the
+   * orders table), then those orders are loaded with their relations.
+   */
+  async findAll(
+    currentUser: User,
+    query: ListOrdersQueryDto = {},
+  ): Promise<PaginatedResult<OrderResponse>> {
+    const page = query.page ?? DEFAULT_ORDER_PAGE;
+    const limit = query.limit ?? DEFAULT_ORDER_LIMIT;
 
-    const orders = await this.orderRepository.find({
-      where,
-      relations: ORDER_RELATIONS,
-      order: { createdAt: 'DESC', items: { position: 'ASC' } },
-    });
+    const qb = this.orderRepository
+      .createQueryBuilder('o')
+      .select('o.id')
+      .orderBy('o.createdAt', 'DESC')
+      .addOrderBy('o.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
 
-    return this.presentMany(orders);
+    if (currentUser.role !== UserRole.Admin) {
+      qb.andWhere('o.userId = :userId', { userId: currentUser.id });
+    }
+    if (query.status)
+      qb.andWhere('o.status = :status', { status: query.status });
+    if (query.isPaid !== undefined) {
+      qb.andWhere('o.isPaid = :isPaid', { isPaid: query.isPaid });
+    }
+    if (query.paymentMethod) {
+      qb.andWhere('o.paymentMethod = :paymentMethod', {
+        paymentMethod: query.paymentMethod,
+      });
+    }
+    if (query.orderType) {
+      qb.andWhere('o.orderType = :orderType', { orderType: query.orderType });
+    }
+    if (query.from)
+      qb.andWhere('o.createdAt >= :from', { from: new Date(query.from) });
+    if (query.to) qb.andWhere('o.createdAt <= :to', { to: new Date(query.to) });
+
+    const term = query.q?.trim();
+    if (term) {
+      const text = `%${escapeLike(foldVietnamese(term))}%`;
+      const digits = term.replace(/\D/g, '');
+      const matches = [
+        `${foldVietnameseSql('o.hash')} LIKE :text`,
+        `${foldVietnameseSql("coalesce(o.name, '')")} LIKE :text`,
+        `${foldVietnameseSql("coalesce(o.email, '')")} LIKE :text`,
+      ];
+      if (digits.length >= 3) {
+        matches.push(
+          `regexp_replace(coalesce(o.phone, ''), '\\D', '', 'g') LIKE :digits`,
+        );
+      }
+      qb.andWhere(`(${matches.join(' OR ')})`, {
+        text,
+        digits: `%${digits}%`,
+      });
+    }
+
+    const [rows, total] = await qb.getManyAndCount();
+    const ids = rows.map((row) => row.id);
+    const orders = ids.length
+      ? await this.orderRepository.find({
+          where: { id: In(ids) },
+          relations: ORDER_RELATIONS,
+          order: { createdAt: 'DESC', id: 'DESC', items: { position: 'ASC' } },
+        })
+      : [];
+
+    return toPaginatedResult(
+      await this.presentMany(orders),
+      total,
+      page,
+      limit,
+    );
+  }
+
+  /** Dashboard figures over every order, so no client needs the full list. */
+  async summary(): Promise<OrderSummary> {
+    const row = await this.orderRepository
+      .createQueryBuilder('o')
+      .select('count(*)', 'total')
+      .addSelect('count(*) FILTER (WHERE o.status = :pending)', 'pending')
+      .addSelect(
+        'coalesce(sum(o.totalAmount) FILTER (WHERE o.status <> :cancelled), 0)',
+        'revenue',
+      )
+      .setParameters({
+        pending: OrderStatus.PENDING,
+        cancelled: OrderStatus.CANCELLED,
+      })
+      .getRawOne<{ total: string; pending: string; revenue: string }>();
+
+    return {
+      total: Number(row?.total ?? 0),
+      pending: Number(row?.pending ?? 0),
+      revenue: Number(row?.revenue ?? 0),
+    };
   }
 
   async findOne(id: string, currentUser: User): Promise<OrderResponse> {
