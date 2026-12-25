@@ -10,6 +10,7 @@ import {
   DataSource,
   EntityManager,
   FindOptionsWhere,
+  In,
   Repository,
 } from 'typeorm';
 import { OrderItemFulfillmentStatus } from '../common/enums/order-item-fulfillment-status.enum';
@@ -24,9 +25,11 @@ import {
   BankTransferService,
   type BankTransferInstructions,
 } from '../payments/bank-transfer.service';
+import { Product } from '../products/entities/product.entity';
 import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { ImportOrderDto } from './dto/import-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { Order, OrderItem } from './entities/order.entity';
 import { generateOrderHash } from './utils/generate-order-hash.util';
@@ -280,6 +283,100 @@ export class OrdersService {
     return created;
   }
 
+  /**
+   * Carries orders over from the old system as they were: same code, status,
+   * totals and dates. Stock is left alone and nobody is notified. Orders whose
+   * code already exists are skipped, so a re-run imports only what is missing.
+   */
+  async importOrders(
+    dtos: ImportOrderDto[],
+  ): Promise<{ imported: string[]; skipped: string[] }> {
+    const hashes = dtos.map((dto) => dto.hash);
+    if (new Set(hashes).size !== hashes.length) {
+      throw new BadRequestException('Order codes must be unique');
+    }
+
+    const productIds = [
+      ...new Set(
+        dtos.flatMap((dto) =>
+          dto.items.flatMap((item) => (item.productId ? [item.productId] : [])),
+        ),
+      ),
+    ];
+
+    return this.dataSource.transaction(async (manager) => {
+      if (productIds.length) {
+        const found = await manager
+          .getRepository(Product)
+          .find({ select: { id: true }, where: { id: In(productIds) } });
+        const known = new Set(found.map((product) => product.id));
+        const missing = productIds.filter((id) => !known.has(id));
+        if (missing.length) {
+          throw new BadRequestException(
+            `Unknown product ids: ${missing.join(', ')}`,
+          );
+        }
+      }
+
+      const orderRepository = manager.getRepository(Order);
+      const existing = await orderRepository.find({
+        select: { hash: true },
+        where: { hash: In(hashes) },
+      });
+      const skipped = new Set(existing.map((order) => order.hash));
+      const imported: string[] = [];
+
+      for (const dto of dtos) {
+        if (skipped.has(dto.hash)) continue;
+
+        const createdAt = new Date(dto.createdAt);
+        const order = orderRepository.create({
+          userId: null,
+          items: dto.items.map((item, position) =>
+            manager.getRepository(OrderItem).create({
+              position,
+              productId: item.productId ?? null,
+              productName: item.productName ?? null,
+              unitPrice: item.unitPrice,
+              isPreOrder: item.isPreOrder ?? false,
+              fulfillmentStatus:
+                item.fulfillmentStatus ?? OrderItemFulfillmentStatus.Fulfilled,
+              customizationDetails: item.customizationDetails,
+              createdAt,
+              updatedAt: createdAt,
+            }),
+          ),
+          hash: dto.hash,
+          status: dto.status,
+          orderType: dto.orderType,
+          productDesignMode: dto.productDesignMode,
+          customDesignImages: dto.customDesignImages ?? [],
+          totalAmount: dto.totalAmount,
+          discount: dto.discount ?? 0,
+          paymentMethod: dto.paymentMethod,
+          isPaid: dto.isPaid,
+          name: dto.name ?? null,
+          phone: dto.phone ?? null,
+          email: dto.email ?? null,
+          note: dto.note ?? null,
+          address: dto.address,
+          trackingNumber: dto.trackingNumber ?? null,
+          confirmedAt: toDate(dto.confirmedAt),
+          productionCompletedAt: toDate(dto.productionCompletedAt),
+          printingCompletedAt: toDate(dto.printingCompletedAt),
+          shippingCompletedAt: toDate(dto.shippingCompletedAt),
+          createdAt,
+          updatedAt: toDate(dto.updatedAt) ?? createdAt,
+        });
+
+        await orderRepository.save(order);
+        imported.push(dto.hash);
+      }
+
+      return { imported, skipped: [...skipped] };
+    });
+  }
+
   async findAll(currentUser: User): Promise<OrderResponse[]> {
     const where: FindOptionsWhere<Order> =
       currentUser.role === UserRole.Admin ? {} : { userId: currentUser.id };
@@ -413,6 +510,10 @@ export class OrdersService {
         : null,
     });
   }
+}
+
+function toDate(value?: string): Date | null {
+  return value ? new Date(value) : null;
 }
 
 const VND = new Intl.NumberFormat('vi-VN');

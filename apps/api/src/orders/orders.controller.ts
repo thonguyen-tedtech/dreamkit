@@ -31,6 +31,7 @@ import { BEARER_AUTH_SCHEME, COOKIE_AUTH_SCHEME } from '../swagger';
 import { User } from '../users/entities/user.entity';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { ImportOrdersDto } from './dto/import-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 
 @ApiTags('Orders')
@@ -54,6 +55,20 @@ export class OrdersController {
   @ApiCreatedResponse({ description: 'Order created' })
   create(@Body() createOrderDto: CreateOrderDto, @CurrentUser() user?: User) {
     return this.ordersService.create(createOrderDto, user);
+  }
+
+  @Roles(UserRole.Admin)
+  @Post('import')
+  @ApiOperation({
+    summary: 'Import orders from the old system (admin)',
+    description:
+      "Keeps each order's code, status, totals and dates; does not change stock or send notifications. Codes that already exist are skipped.",
+  })
+  @ApiCreatedResponse({ description: 'Codes imported and codes skipped' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
+  @ApiForbiddenResponse({ description: 'Admin role required' })
+  importOrders(@Body() dto: ImportOrdersDto) {
+    return this.ordersService.importOrders(dto.orders);
   }
 
   // Order code guessing.

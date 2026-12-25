@@ -16,9 +16,11 @@ import { UserRole } from '../common/enums/user-role.enum';
 import { DiscountCodesService } from '../discount-codes/discount-codes.service';
 import { BankTransferService } from '../payments/bank-transfer.service';
 import { PushNotificationsService } from '../notifications/push-notifications.service';
+import { Product } from '../products/entities/product.entity';
 import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { ImportOrderDto } from './dto/import-order.dto';
 import { Order } from './entities/order.entity';
 import { OrdersService } from './orders.service';
 
@@ -80,13 +82,19 @@ describe('OrdersService', () => {
   const mockTxOrderRepository = {
     create: mockCreateOrder,
     save: jest.fn(),
+    find: jest.fn(),
   };
+  const mockTxProductRepository = { find: jest.fn() };
   const mockTxOrderItemRepository = {
     create: jest.fn((item: Record<string, unknown>) => ({ ...item })),
   };
   const mockManager = {
     getRepository: jest.fn((entity: unknown) =>
-      entity === Order ? mockTxOrderRepository : mockTxOrderItemRepository,
+      entity === Order
+        ? mockTxOrderRepository
+        : entity === Product
+          ? mockTxProductRepository
+          : mockTxOrderItemRepository,
     ),
   } as unknown as EntityManager;
   const mockDataSource = {
@@ -1071,6 +1079,120 @@ describe('OrdersService', () => {
       await service.create(guestDto, adminUser);
 
       expect(mockPushNotifications.notifyAdmins).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('importOrders', () => {
+    const legacy: ImportOrderDto = {
+      hash: 'DK-21309-88592',
+      status: OrderStatus.DELIVERED,
+      orderType: OrderType.Single,
+      productDesignMode: ProductDesignMode.Standard,
+      totalAmount: 240_000,
+      paymentMethod: PaymentMethod.Bank,
+      isPaid: false,
+      name: 'Old Customer',
+      phone: '0383621309',
+      address: 'Bắc Ninh',
+      trackingNumber: 'VN123',
+      confirmedAt: '2026-12-23T17:00:00.000Z',
+      createdAt: '2026-12-23T16:58:08.600Z',
+      items: [
+        {
+          productId: 'product-1',
+          productName: 'Set Bắc Ninh',
+          unitPrice: 240_000,
+          customizationDetails: [{ size: 'L', quantity: 1 }],
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      mockTxOrderRepository.find.mockResolvedValue([]);
+      mockTxProductRepository.find.mockResolvedValue([{ id: 'product-1' }]);
+    });
+
+    it('keeps the old code, status, totals and dates without touching stock or notifying', async () => {
+      const result = await service.importOrders([legacy]);
+
+      expect(result).toEqual({ imported: ['DK-21309-88592'], skipped: [] });
+      const created = new Date('2026-12-23T16:58:08.600Z');
+      expect(mockCreateOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hash: 'DK-21309-88592',
+          status: OrderStatus.DELIVERED,
+          totalAmount: 240_000,
+          discount: 0,
+          userId: null,
+          trackingNumber: 'VN123',
+          confirmedAt: new Date('2026-12-23T17:00:00.000Z'),
+          shippingCompletedAt: null,
+          createdAt: created,
+          updatedAt: created,
+        }),
+      );
+      expect(mockTxOrderItemRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          position: 0,
+          productId: 'product-1',
+          unitPrice: 240_000,
+          isPreOrder: false,
+          fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
+        }),
+      );
+      expect(mockTxOrderRepository.save).toHaveBeenCalledTimes(1);
+      expect(mockProductsService.decrementStock).not.toHaveBeenCalled();
+      expect(mockPushNotifications.notifyAdmins).not.toHaveBeenCalled();
+    });
+
+    it('skips codes that already exist, so a re-run only adds what is missing', async () => {
+      mockTxOrderRepository.find.mockResolvedValue([
+        { hash: 'DK-21309-88592' },
+      ]);
+
+      const result = await service.importOrders([
+        legacy,
+        { ...legacy, hash: 'DK-00000-00001' },
+      ]);
+
+      expect(result).toEqual({
+        imported: ['DK-00000-00001'],
+        skipped: ['DK-21309-88592'],
+      });
+      expect(mockTxOrderRepository.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('links no product when a line has none (a product gone from the catalogue)', async () => {
+      await service.importOrders([
+        {
+          ...legacy,
+          items: [{ ...legacy.items[0], productId: undefined }],
+        },
+      ]);
+
+      expect(mockTxProductRepository.find).not.toHaveBeenCalled();
+      expect(mockTxOrderItemRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          productId: null,
+          productName: 'Set Bắc Ninh',
+        }),
+      );
+    });
+
+    it('rejects unknown product ids and writes nothing', async () => {
+      mockTxProductRepository.find.mockResolvedValue([]);
+
+      await expect(service.importOrders([legacy])).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(mockTxOrderRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects a batch that repeats a code', async () => {
+      await expect(
+        service.importOrders([legacy, legacy]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
     });
   });
 });
