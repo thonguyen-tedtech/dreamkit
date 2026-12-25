@@ -329,3 +329,11 @@ const VND_FORMATTER = new Intl.NumberFormat("vi-VN", {
 export function formatPrice(value: number): string {
   return `${VND_FORMATTER.format(value)} ₫`;
 }
+
+/** The product's picture in the given colour, else its cover image. */
+export function productImageForColor(
+  product: Pick<Product, "image" | "images">,
+  color: ColorKey | string | null | undefined,
+): string {
+  return (color && product.images?.find((image) => image.color === color)?.url) || product.image;
+}

@@ -6,10 +6,12 @@ import { useToast } from "@dreamkit/shared/components/ui/toast-context";
 import { Button } from "@dreamkit/shared/components/ui/button";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { Modal } from "@dreamkit/shared/components/ui/modal";
+import { ColorSwatches } from "@dreamkit/shared/components/ui/color-swatches";
+import { COLOR_META, productImageForColor } from "@dreamkit/shared/lib/products";
 import { PRODUCT_SIZES } from "@dreamkit/shared/lib/product-sizes";
 import { ORDER_TYPE_LABELS, PAYMENT_METHOD_LABELS, PRODUCT_DESIGN_MODE_LABELS } from "@dreamkit/shared/lib/orders";
 import type { CreateOrderItemInput } from "@dreamkit/shared/lib/orders-api";
-import type { OrderType, PaymentMethod, ProductDesignMode } from "@dreamkit/shared/lib/types";
+import type { ColorKey, OrderType, PaymentMethod, ProductDesignMode } from "@dreamkit/shared/lib/types";
 
 interface DraftCustomization {
   readonly key: string;
@@ -47,6 +49,7 @@ export function OrderCreateForm({ onClose, onCreated }: OrderCreateFormProps) {
   const [orderType, setOrderType] = useState<OrderType>("single");
   const [productDesignMode, setProductDesignMode] = useState<ProductDesignMode>("standard");
   const [productId, setProductId] = useState("");
+  const [color, setColor] = useState<ColorKey | null>(null);
   const [customPrice, setCustomPrice] = useState("");
   const [customImages, setCustomImages] = useState<readonly DraftImage[]>([emptyImage("0")]);
   const [rows, setRows] = useState<readonly DraftCustomization[]>([emptyCustomization("0")]);
@@ -60,6 +63,11 @@ export function OrderCreateForm({ onClose, onCreated }: OrderCreateFormProps) {
   const [error, setError] = useState<string | null>(null);
 
   const product = products.find((candidate) => candidate.id === productId);
+
+  function selectProduct(id: string) {
+    setProductId(id);
+    setColor(products.find((candidate) => candidate.id === id)?.primaryColor ?? null);
+  }
 
   useEffect(() => {
     if (orderType === "single") {
@@ -134,6 +142,7 @@ export function OrderCreateForm({ onClose, onCreated }: OrderCreateFormProps) {
     const orderItems: CreateOrderItemInput[] = [
       {
         productId: productDesignMode === "standard" ? productId : undefined,
+        color: productDesignMode === "standard" && color ? color : undefined,
         customizationDetails: validRows.map((row) => ({
           size: row.size,
           name: row.name.trim() || undefined,
@@ -248,7 +257,7 @@ export function OrderCreateForm({ onClose, onCreated }: OrderCreateFormProps) {
           <div className="flex flex-wrap items-start gap-3">
             <select
               value={productId}
-              onChange={(event) => setProductId(event.target.value)}
+              onChange={(event) => selectProduct(event.target.value)}
               className={`${SELECT_CLASS} min-w-0 max-w-full flex-1`}
             >
               <option value="">Chọn sản phẩm</option>
@@ -260,12 +269,22 @@ export function OrderCreateForm({ onClose, onCreated }: OrderCreateFormProps) {
             </select>
 
             {product ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={product.image}
-                alt={product.name}
-                className="h-24 w-24 rounded-card border border-border object-cover"
-              />
+              <div className="flex items-start gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={productImageForColor(product, color)}
+                  alt={color ? `${product.name} – ${COLOR_META[color].label}` : product.name}
+                  className="h-24 w-24 rounded-card border border-border object-cover"
+                />
+                {product.colors.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-xs font-medium uppercase tracking-label text-muted">
+                      Màu{color ? ` — ${COLOR_META[color].label}` : ""}
+                    </span>
+                    <ColorSwatches colors={product.colors} selectedColor={color ?? undefined} onSelect={setColor} />
+                  </div>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : (

@@ -11,11 +11,12 @@ import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { COLOR_META } from "@dreamkit/shared/lib/products";
 import { PRODUCT_SIZES, type ProductSize } from "@dreamkit/shared/lib/product-sizes";
 import type { ColorKey, Order, Product } from "@dreamkit/shared/lib/types";
-import { formatPrice } from "@dreamkit/shared/lib/products";
+import { formatPrice, productImageForColor } from "@dreamkit/shared/lib/products";
+import Image from "next/image";
 import Link from "next/link";
 import { BankTransferPanel } from "@/components/payment/bank-transfer-panel";
 import { cn } from "@dreamkit/shared/lib/cn";
-import { ColorSwatches } from "./color-swatches";
+import { ColorSwatches } from "@dreamkit/shared/components/ui/color-swatches";
 import { preOrderFormSchema, type PreOrderFormType } from "./pre-order-form.schema";
 
 interface PreOrderFormProps {
@@ -70,6 +71,7 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
       items: [
         {
           productId: product.id,
+          color: selectedColor,
           customizationDetails: [{ size: selectedSize, quantity }],
         },
       ],
@@ -127,18 +129,33 @@ export default function PreOrderForm({ product, isOpen, onClose }: PreOrderFormP
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-          {product.colors.length > 1 ? (
-            <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-4">
+            <div className="relative size-24 shrink-0 overflow-hidden rounded-card border border-border bg-surface">
+              <Image
+                src={productImageForColor(product, selectedColor)}
+                alt={`${product.name} – ${COLOR_META[selectedColor].label}`}
+                fill
+                sizes="96px"
+                className="object-cover"
+              />
+            </div>
+            {product.colors.length > 1 ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium uppercase tracking-label text-foreground">
+                  Màu sắc — {COLOR_META[selectedColor].label}
+                </span>
+                <ColorSwatches
+                  colors={product.colors}
+                  selectedColor={selectedColor}
+                  onSelect={setSelectedColor}
+                />
+              </div>
+            ) : (
               <span className="text-xs font-medium uppercase tracking-label text-foreground">
                 Màu sắc — {COLOR_META[selectedColor].label}
               </span>
-              <ColorSwatches
-                colors={product.colors}
-                selectedColor={selectedColor}
-                onSelect={setSelectedColor}
-              />
-            </div>
-          ) : null}
+            )}
+          </div>
 
           <div className="flex flex-col gap-2">
             <span className="text-xs font-medium uppercase tracking-label text-foreground">

@@ -8,7 +8,7 @@ import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import { useToast } from "@dreamkit/shared/components/ui/toast-context";
 import { applyDiscountCode, type DiscountApplyFailureReason } from "@dreamkit/shared/lib/discount-codes";
 import { validateDiscountCodeApi } from "@dreamkit/shared/lib/discount-codes-api";
-import { COLOR_META, formatPrice } from "@dreamkit/shared/lib/products";
+import { COLOR_META, formatPrice, productImageForColor } from "@dreamkit/shared/lib/products";
 import { cn } from "@dreamkit/shared/lib/cn";
 import type { CartDetailLine } from "@/lib/cart";
 import { CheckoutPanel } from "./checkout-panel";
@@ -265,7 +265,7 @@ function CartRow({ line, onRemove, onQuantityChange }: CartRowProps) {
     <li className="flex gap-4 border-b border-border py-6">
       <div className="relative size-24 shrink-0 overflow-hidden rounded-card border border-border bg-surface">
         <Image
-          src={product.image}
+          src={productImageForColor(product, color)}
           alt={product.name}
           fill
           sizes="96px"

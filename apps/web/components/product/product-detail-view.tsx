@@ -12,7 +12,7 @@ import { COLOR_META, TYPE_LABELS, formatPrice } from "@dreamkit/shared/lib/produ
 import { PRODUCT_SIZES, type ProductSize } from "@dreamkit/shared/lib/product-sizes";
 import type { ColorKey, ProductImage } from "@dreamkit/shared/lib/types";
 import { cn } from "@dreamkit/shared/lib/cn";
-import { ColorSwatches } from "./color-swatches";
+import { ColorSwatches } from "@dreamkit/shared/components/ui/color-swatches";
 import { ProductTabs } from "./product-tabs";
 import { RelatedProducts } from "./related-products";
 

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@dreamkit/shared/lib/products";
 import type { ColorKey, Product, ProductImage } from "@dreamkit/shared/lib/types";
-import { ColorSwatches } from "./color-swatches";
+import { ColorSwatches } from "@dreamkit/shared/components/ui/color-swatches";
 
 interface ProductCardProps {
   product: Product;
