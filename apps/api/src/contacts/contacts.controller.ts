@@ -25,6 +25,7 @@ import { UserRole } from '../common/enums/user-role.enum';
 import { BEARER_AUTH_SCHEME, COOKIE_AUTH_SCHEME } from '../swagger';
 import { ContactsService } from './contacts.service';
 import { CreateContactDto } from './dto/create-contact.dto';
+import { ImportContactsDto } from './dto/import-contact.dto';
 import { ContactSubmissionResponseDto } from './dto/contact-submission-response.dto';
 import { ListContactsQueryDto } from './dto/list-contacts-query.dto';
 import { PaginatedContactsResponseDto } from './dto/paginated-contacts-response.dto';
@@ -52,6 +53,22 @@ export class ContactsController {
       id: contact.id,
       createdAt: contact.createdAt,
     };
+  }
+
+  @Roles(UserRole.Admin)
+  @ApiBearerAuth(BEARER_AUTH_SCHEME)
+  @ApiCookieAuth(COOKIE_AUTH_SCHEME)
+  @Post('import')
+  @ApiOperation({
+    summary: 'Import contact messages from the old system (admin)',
+    description:
+      "Keeps each message's status and date and sends no notifications. A message with the same email and sent time is skipped.",
+  })
+  @ApiCreatedResponse({ description: 'How many were imported and skipped' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
+  @ApiForbiddenResponse({ description: 'Admin role required' })
+  importContacts(@Body() dto: ImportContactsDto) {
+    return this.contactsService.importContacts(dto.contacts);
   }
 
   @Roles(UserRole.Admin)

@@ -29,6 +29,7 @@ describe('ContactsService', () => {
     save: jest.fn(),
     findAndCount: jest.fn(),
     findOneBy: jest.fn(),
+    find: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -162,6 +163,56 @@ describe('ContactsService', () => {
         service.updateStatus(CONTACT_ID, { status: ContactStatus.Read }),
       ).rejects.toThrow(NotFoundException);
       expect(mockContactRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('importContacts', () => {
+    const legacy = {
+      name: 'FC Karp team',
+      email: 'lead-84332566341@dreamkit.vn',
+      phone: '84332566341',
+      message: 'Số lượng dự kiến: 10 – 20 bộ',
+      status: ContactStatus.Unread,
+      createdAt: '2026-11-13T11:12:17.368Z',
+    };
+
+    it('keeps the sent date and status and notifies nobody', async () => {
+      mockContactRepository.find.mockResolvedValue([]);
+
+      const result = await service.importContacts([legacy]);
+
+      expect(result).toEqual({ imported: 1, skipped: 0 });
+      const sentAt = new Date('2026-11-13T11:12:17.368Z');
+      expect(mockContactRepository.save).toHaveBeenCalledWith([
+        expect.objectContaining({
+          email: legacy.email,
+          status: ContactStatus.Unread,
+          createdAt: sentAt,
+          updatedAt: sentAt,
+        }),
+      ]);
+      expect(mockPushNotifications.notifyAdmins).not.toHaveBeenCalled();
+    });
+
+    it('skips a message already here, so a re-run adds nothing twice', async () => {
+      mockContactRepository.find.mockResolvedValue([
+        {
+          email: 'LEAD-84332566341@dreamkit.vn',
+          createdAt: new Date(legacy.createdAt),
+        },
+      ]);
+
+      const result = await service.importContacts([
+        legacy,
+        { ...legacy, createdAt: '2026-11-13T11:12:23.286Z' },
+      ]);
+
+      expect(result).toEqual({ imported: 1, skipped: 1 });
+      expect(mockContactRepository.save).toHaveBeenCalledWith([
+        expect.objectContaining({
+          createdAt: new Date('2026-11-13T11:12:23.286Z'),
+        }),
+      ]);
     });
   });
 });
