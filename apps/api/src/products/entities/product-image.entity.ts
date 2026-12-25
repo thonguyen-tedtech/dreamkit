@@ -5,7 +5,7 @@ import { Product } from './product.entity';
 @Entity('product_images')
 export class ProductImage extends BaseEntity {
   @Index()
-  @Column({ type: 'uuid' })
+  @Column({ type: 'bigint' })
   productId: string;
 
   @ManyToOne(() => Product, { onDelete: 'CASCADE' })

@@ -22,12 +22,6 @@ const QUANTITY_LABELS: Record<EstimateAmountValue, string> = Object.fromEntries(
   QUANTITY_OPTIONS.map((option) => [option.value, option.label]),
 ) as Record<EstimateAmountValue, string>;
 
-/** No email field is collected; synthesize one so the backend's required email accepts the lead. */
-function buildPlaceholderEmail(phoneNumber: string): string {
-  const digits = phoneNumber.replace(/\D/g, "") || Date.now().toString();
-  return `lead-${digits}@dreamkit.vn`;
-}
-
 export function ContactForm() {
   const nameId = useId();
   const phoneId = useId();
@@ -49,7 +43,6 @@ export function ContactForm() {
 
     const result = await submitContactApi({
       name: data.teamName.trim(),
-      email: buildPlaceholderEmail(data.phoneNumber),
       phone: data.phoneNumber.trim(),
       message: `Số lượng dự kiến: ${QUANTITY_LABELS[data.estimateAmount]}`,
     });

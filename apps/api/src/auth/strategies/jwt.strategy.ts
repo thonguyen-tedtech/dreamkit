@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { isSnowflakeId } from '../../common/snowflake';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -29,6 +30,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
+    // Sessions issued before the switch to Snowflake ids carry a uuid.
+    if (!isSnowflakeId(payload.sub)) {
+      throw new UnauthorizedException();
+    }
     const user = await this.usersService.findEntityById(payload.sub);
     return user;
   }

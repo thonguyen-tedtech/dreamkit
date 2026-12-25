@@ -5,8 +5,7 @@ import type { Contact, ContactStatus } from "./types";
 export interface ApiContact {
   readonly id: string;
   readonly name: string;
-  readonly email: string;
-  readonly phone?: string;
+  readonly phone: string;
   readonly message: string;
   readonly status: ContactStatus;
   readonly createdAt: string;
@@ -53,8 +52,7 @@ export type ContactMutationResult = ContactMutationSuccess | ContactMutationFail
 
 export interface CreateContactInput {
   readonly name: string;
-  readonly email: string;
-  readonly phone?: string;
+  readonly phone: string;
   readonly message: string;
 }
 
@@ -81,7 +79,6 @@ export function mapApiContactToContact(apiContact: ApiContact): Contact {
   return {
     id: apiContact.id,
     name: apiContact.name,
-    email: apiContact.email,
     phone: apiContact.phone,
     message: apiContact.message,
     status: apiContact.status,

@@ -34,6 +34,7 @@ describe('OrdersService', () => {
     name: 'Test Jersey',
     price: 100_000,
     stock: 10,
+    colors: ['white', 'blue'],
   };
 
   const memberUser = {
@@ -115,6 +116,7 @@ describe('OrdersService', () => {
     findOne: jest.fn(),
     decrementStock: jest.fn(),
     invalidateProductCaches: jest.fn(),
+    findImagesByProducts: jest.fn(),
   };
 
   const mockDiscountCodesService = {
@@ -749,6 +751,79 @@ describe('OrdersService', () => {
         relations: ORDER_RELATIONS,
         order: { items: { position: 'ASC' } },
       });
+    });
+  });
+
+  describe('line colour and picture', () => {
+    it('stores the picked colour on the line', async () => {
+      await service.create({
+        ...guestDto,
+        items: [{ ...guestDto.items[0], color: 'blue' }],
+      });
+
+      expect(mockTxOrderItemRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ productId: 'product-1', color: 'blue' }),
+      );
+    });
+
+    it('rejects a colour the product does not come in', async () => {
+      await expect(
+        service.create({
+          ...guestDto,
+          items: [{ ...guestDto.items[0], color: 'pink' }],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockProductsService.decrementStock).not.toHaveBeenCalled();
+    });
+
+    it('shows the product image in the picked colour, else the cover', async () => {
+      mockProductsService.findImagesByProducts.mockResolvedValue(
+        new Map([
+          [
+            'product-1',
+            [
+              { url: 'white.webp', color: 'white' },
+              { url: 'blue.webp', color: 'blue' },
+            ],
+          ],
+        ]),
+      );
+      mockOrderRepository.find.mockResolvedValue([
+        {
+          id: 'order-1',
+          user: null,
+          items: [
+            {
+              productId: 'product-1',
+              color: 'blue',
+              product: { image: 'cover.webp' },
+            },
+            {
+              productId: 'product-1',
+              color: 'red',
+              product: { image: 'cover.webp' },
+            },
+            {
+              productId: 'product-1',
+              color: null,
+              product: { image: 'cover.webp' },
+            },
+            { productId: null, color: null, product: null },
+          ],
+        },
+      ]);
+
+      const [order] = await service.findAll(adminUser);
+
+      expect(order.items.map((item) => item.image)).toEqual([
+        'blue.webp',
+        'cover.webp',
+        'cover.webp',
+        null,
+      ]);
+      expect(mockProductsService.findImagesByProducts).toHaveBeenCalledWith([
+        'product-1',
+      ]);
     });
   });
 

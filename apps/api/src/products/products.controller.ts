@@ -7,8 +7,8 @@ import {
   Param,
   Delete,
   Query,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ParseSnowflakePipe } from '../common/snowflake';
 import {
   ApiBearerAuth,
   ApiCookieAuth,
@@ -80,7 +80,7 @@ export class ProductsController {
   @Get(':id')
   @ApiOperation({ summary: 'Get product by id', security: [] })
   @ApiOkResponse({ description: 'Product details' })
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+  async findOne(@Param('id', ParseSnowflakePipe) id: string) {
     const product = await this.productsService.findOne(id);
     return this.withImages(product);
   }
@@ -94,7 +94,7 @@ export class ProductsController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   async update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseSnowflakePipe) id: string,
     @Body() updateProductDto: UpdateProductDto,
   ) {
     const product = await this.productsService.update(id, updateProductDto);
@@ -109,7 +109,7 @@ export class ProductsController {
   @ApiNoContentResponse({ description: 'Product deleted' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  remove(@Param('id', ParseSnowflakePipe) id: string) {
     return this.productsService.remove(id);
   }
 

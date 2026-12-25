@@ -26,7 +26,7 @@ export interface CustomizationDetail {
 @Entity('orders')
 export class Order extends BaseEntity {
   @Index()
-  @Column({ type: 'uuid', nullable: true })
+  @Column({ type: 'bigint', nullable: true })
   userId?: string | null;
 
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
@@ -115,7 +115,7 @@ export class Order extends BaseEntity {
 @Entity('order_items')
 export class OrderItem extends BaseEntity {
   @Index()
-  @Column({ type: 'uuid' })
+  @Column({ type: 'bigint' })
   orderId: string;
 
   @ManyToOne(() => Order, (order) => order.items, { onDelete: 'CASCADE' })
@@ -126,7 +126,7 @@ export class OrderItem extends BaseEntity {
   @Column({ type: 'integer', default: 0 })
   position: number;
 
-  @Column({ type: 'uuid', nullable: true })
+  @Column({ type: 'bigint', nullable: true })
   productId?: string | null;
 
   @ManyToOne(() => Product, { nullable: true, onDelete: 'SET NULL' })
@@ -135,6 +135,10 @@ export class OrderItem extends BaseEntity {
 
   @Column({ type: 'varchar', nullable: true })
   productName?: string | null;
+
+  /** Colour the customer picked (a product colour key); null when unknown. */
+  @Column({ type: 'varchar', nullable: true })
+  color?: string | null;
 
   @Column({ type: 'double precision', transformer: numberTransformer })
   unitPrice: number;
@@ -147,4 +151,10 @@ export class OrderItem extends BaseEntity {
 
   @Column({ type: 'jsonb', default: () => "'[]'" })
   customizationDetails: CustomizationDetail[];
+
+  /**
+   * Not stored: the picture to show for this line, the product's image in
+   * the picked colour, else its cover. Filled in on every order response.
+   */
+  image?: string | null;
 }

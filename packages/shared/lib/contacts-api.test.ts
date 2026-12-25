@@ -8,7 +8,6 @@ import {
 const API_CONTACT = {
   id: "6a4b68f19d7d69258ee3978f",
   name: "Nguyen Van A",
-  email: "a@example.com",
   phone: "0900000000",
   message: "Cần báo giá 15 bộ áo đấu.",
   status: "unread",
@@ -20,7 +19,6 @@ describe("mapApiContactToContact", () => {
     expect(mapApiContactToContact(API_CONTACT)).toEqual({
       id: API_CONTACT.id,
       name: API_CONTACT.name,
-      email: API_CONTACT.email,
       phone: API_CONTACT.phone,
       message: API_CONTACT.message,
       status: "unread",

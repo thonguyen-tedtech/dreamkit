@@ -7,8 +7,8 @@ import {
   Patch,
   Param,
   Query,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ParseSnowflakePipe } from '../common/snowflake';
 import {
   ApiBearerAuth,
   ApiCookieAuth,
@@ -62,7 +62,7 @@ export class ContactsController {
   @ApiOperation({
     summary: 'Import contact messages from the old system (admin)',
     description:
-      "Keeps each message's status and date and sends no notifications. A message with the same email and sent time is skipped.",
+      "Keeps each message's status and date and sends no notifications. A message with the same phone and sent time is skipped.",
   })
   @ApiCreatedResponse({ description: 'How many were imported and skipped' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
@@ -98,7 +98,7 @@ export class ContactsController {
   @ApiOkResponse({ description: 'Contact details' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ParseSnowflakePipe) id: string) {
     return this.contactsService.findOne(id);
   }
 
@@ -111,7 +111,7 @@ export class ContactsController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   updateStatus(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseSnowflakePipe) id: string,
     @Body() updateContactStatusDto: UpdateContactStatusDto,
   ) {
     return this.contactsService.updateStatus(id, updateContactStatusDto);

@@ -69,6 +69,7 @@ export function CheckoutPanel({ discountCode, customizations, onBack, onSuccess 
         const customization = customizations[cartLineKey(line.product.id, line.color, line.size)];
         return {
           productId: line.product.id,
+          color: line.color,
           customizationDetails: [
             {
               size: line.size,

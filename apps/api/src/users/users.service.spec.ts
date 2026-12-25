@@ -11,7 +11,7 @@ import { UserRole } from '../common/enums/user-role.enum';
 import { User } from './entities/user.entity';
 import { UsersService } from './users.service';
 
-const USER_ID = '3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f';
+const USER_ID = '1234567890123456789';
 
 describe('UsersService', () => {
   let service: UsersService;

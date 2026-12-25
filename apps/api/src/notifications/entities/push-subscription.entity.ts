@@ -17,7 +17,7 @@ export class PushSubscription extends BaseEntity {
   auth: string;
 
   @Index()
-  @Column({ type: 'uuid' })
+  @Column({ type: 'bigint' })
   userId: string;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })

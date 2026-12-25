@@ -9,7 +9,7 @@ import { User } from '../../../users/entities/user.entity';
 @Entity('user_totp')
 export class UserTotp extends BaseEntity {
   /** Unique through the one-to-one relation below. */
-  @Column({ type: 'uuid' })
+  @Column({ type: 'bigint' })
   userId: string;
 
   @OneToOne(() => User, { onDelete: 'CASCADE' })

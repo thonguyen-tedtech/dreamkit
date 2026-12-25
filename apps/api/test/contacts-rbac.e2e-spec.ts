@@ -15,12 +15,12 @@ const BCRYPT_SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
 
 const contactPayload = {
   name: 'Jane Doe',
-  email: 'jane.doe@example.com',
+  phone: '0905123456',
   message: 'Hi, do you have this jersey in size M?',
 };
 
 interface PaginatedContactsBody {
-  data: Array<{ email: string } & Record<string, unknown>>;
+  data: Array<{ phone: string } & Record<string, unknown>>;
   meta: {
     page: number;
     limit: number;
@@ -112,10 +112,17 @@ describe('Contacts RBAC (e2e)', () => {
       .expect(400);
   });
 
-  it('POST /api/contacts returns 400 for invalid email', () => {
+  it('POST /api/contacts returns 400 without a phone', () => {
     return request(app.getHttpServer())
       .post('/api/contacts')
-      .send({ ...contactPayload, email: 'not-an-email' })
+      .send({ name: contactPayload.name, message: contactPayload.message })
+      .expect(400);
+  });
+
+  it('POST /api/contacts returns 400 for an email (no longer collected)', () => {
+    return request(app.getHttpServer())
+      .post('/api/contacts')
+      .send({ ...contactPayload, email: 'jane.doe@example.com' })
       .expect(400);
   });
 
@@ -158,8 +165,8 @@ describe('Contacts RBAC (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
 
-    expect((response.body as { email: string }).email).toBe(
-      contactPayload.email,
+    expect((response.body as { phone: string }).phone).toBe(
+      contactPayload.phone,
     );
     expect((response.body as { status: string }).status).toBe(
       ContactStatus.Unread,
@@ -170,7 +177,7 @@ describe('Contacts RBAC (e2e)', () => {
     const token = await loginAdmin(app);
 
     await request(app.getHttpServer())
-      .get('/api/contacts/3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f')
+      .get('/api/contacts/1234567890123456789')
       .set('Authorization', `Bearer ${token}`)
       .expect(404);
   });
@@ -240,7 +247,7 @@ describe('Contacts RBAC (e2e)', () => {
     const adminToken = await loginAdmin(app);
 
     await request(app.getHttpServer())
-      .patch('/api/contacts/3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f/status')
+      .patch('/api/contacts/1234567890123456789/status')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ status: ContactStatus.Read })
       .expect(404);

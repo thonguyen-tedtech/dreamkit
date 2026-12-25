@@ -64,6 +64,7 @@ type OrderItemInput = Pick<
   OrderItem,
   | 'productId'
   | 'productName'
+  | 'color'
   | 'unitPrice'
   | 'isPreOrder'
   | 'fulfillmentStatus'
@@ -154,6 +155,12 @@ export class OrdersService {
           itemDto.productId,
           manager,
         );
+        if (itemDto.color && !product.colors.includes(itemDto.color)) {
+          throw new BadRequestException(
+            `Product "${product.name}" does not come in "${itemDto.color}"`,
+          );
+        }
+        const color = itemDto.color ?? null;
         const unitPrice = product.price;
         const totalQuantity = itemDto.customizationDetails.reduce(
           (sum, detail) => sum + detail.quantity,
@@ -164,6 +171,7 @@ export class OrdersService {
           items.push({
             productId: product.id,
             productName: product.name,
+            color,
             unitPrice,
             isPreOrder: true,
             fulfillmentStatus: OrderItemFulfillmentStatus.Pending,
@@ -186,6 +194,7 @@ export class OrdersService {
           items.push({
             productId: product.id,
             productName: product.name,
+            color,
             unitPrice,
             isPreOrder: false,
             fulfillmentStatus: OrderItemFulfillmentStatus.Fulfilled,
@@ -337,6 +346,7 @@ export class OrdersService {
               position,
               productId: item.productId ?? null,
               productName: item.productName ?? null,
+              color: item.color ?? null,
               unitPrice: item.unitPrice,
               isPreOrder: item.isPreOrder ?? false,
               fulfillmentStatus:
@@ -387,7 +397,7 @@ export class OrdersService {
       order: { createdAt: 'DESC', items: { position: 'ASC' } },
     });
 
-    return orders.map((order) => this.present(order));
+    return this.presentMany(orders);
   }
 
   async findOne(id: string, currentUser: User): Promise<OrderResponse> {
@@ -400,7 +410,7 @@ export class OrdersService {
       throw new NotFoundException(`Order with id "${id}" not found`);
     }
 
-    return this.present(order);
+    return (await this.presentMany([order]))[0];
   }
 
   /**
@@ -486,7 +496,36 @@ export class OrdersService {
       throw new NotFoundException(notFoundMessage);
     }
 
-    return this.present(order);
+    return (await this.presentMany([order]))[0];
+  }
+
+  /** Each line's picture: the product image in the picked colour, else the cover. */
+  private async presentMany(orders: Order[]): Promise<OrderResponse[]> {
+    const productIds = [
+      ...new Set(
+        orders.flatMap((order) =>
+          (order.items ?? []).flatMap((item) =>
+            item.productId && item.color ? [item.productId] : [],
+          ),
+        ),
+      ),
+    ];
+    const imagesByProduct = productIds.length
+      ? await this.productsService.findImagesByProducts(productIds)
+      : new Map<string, { url: string; color: string }[]>();
+
+    for (const order of orders) {
+      for (const item of order.items ?? []) {
+        const inColor = item.color
+          ? imagesByProduct
+              .get(item.productId ?? '')
+              ?.find((image) => image.color === item.color)?.url
+          : undefined;
+        item.image = inColor ?? item.product?.image ?? null;
+      }
+    }
+
+    return orders.map((order) => this.present(order));
   }
 
   /** Strips private user fields so an order never leaks them in a response. */

@@ -13,11 +13,11 @@ import {
   IsOptional,
   IsString,
   IsUrl,
-  IsUUID,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsSnowflakeId } from '../../common/snowflake';
 import { OrderItemFulfillmentStatus } from '../../common/enums/order-item-fulfillment-status.enum';
 import { OrderStatus } from '../../common/enums/order-status.enum';
 import { OrderType } from '../../common/enums/order-type.enum';
@@ -31,7 +31,7 @@ export class ImportOrderItemDto {
     description: 'Product in this catalogue; omit when it no longer exists.',
   })
   @IsOptional()
-  @IsUUID()
+  @IsSnowflakeId()
   productId?: string;
 
   @ApiPropertyOptional({ maxLength: 200 })
@@ -39,6 +39,12 @@ export class ImportOrderItemDto {
   @IsString()
   @MaxLength(200)
   productName?: string;
+
+  @ApiPropertyOptional({ example: 'white', maxLength: 20 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  color?: string;
 
   @ApiProperty({ minimum: 0 })
   @IsNumber()

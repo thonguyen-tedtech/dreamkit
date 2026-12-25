@@ -32,7 +32,7 @@ export class ContactsService {
     void this.pushNotifications.notifyAdmins({
       title: `Liên hệ mới · ${contact.name}`,
       body: [
-        contact.phone ?? contact.email,
+        contact.phone,
         message.length > 90 ? `${message.slice(0, 90)}…` : message,
       ].join(' · '),
       url: '/contacts/',
@@ -44,34 +44,33 @@ export class ContactsService {
 
   /**
    * Carries messages over from the old system with their own status and
-   * date, without notifying anyone. A message already here (same email and
+   * date, without notifying anyone. A message already here (same phone and
    * same sent time) is skipped, so a re-run adds only what is missing.
    */
   async importContacts(
     dtos: ImportContactDto[],
   ): Promise<{ imported: number; skipped: number }> {
-    const keyOf = (email: string, sentAt: Date) =>
-      `${email.toLowerCase()}|${sentAt.getTime()}`;
+    const keyOf = (phone: string, sentAt: Date) =>
+      `${phone}|${sentAt.getTime()}`;
 
     const existing = await this.contactRepository.find({
-      select: { email: true, createdAt: true },
+      select: { phone: true, createdAt: true },
       where: { createdAt: In(dtos.map((dto) => new Date(dto.createdAt))) },
     });
     const seen = new Set(
-      existing.map((contact) => keyOf(contact.email, contact.createdAt)),
+      existing.map((contact) => keyOf(contact.phone, contact.createdAt)),
     );
 
     const fresh: Contact[] = [];
     for (const dto of dtos) {
       const createdAt = new Date(dto.createdAt);
-      const key = keyOf(dto.email, createdAt);
+      const key = keyOf(dto.phone, createdAt);
       if (seen.has(key)) continue;
       seen.add(key);
       fresh.push(
         this.contactRepository.create({
           name: dto.name,
-          email: dto.email,
-          phone: dto.phone ?? null,
+          phone: dto.phone,
           message: dto.message,
           status: dto.status ?? ContactStatus.Unread,
           createdAt,

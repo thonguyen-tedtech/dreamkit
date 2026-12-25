@@ -7,14 +7,14 @@ import { ContactsService } from './contacts.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { Contact } from './entities/contact.entity';
 
-const CONTACT_ID = '3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f';
+const CONTACT_ID = '1234567890123456789';
 
 describe('ContactsService', () => {
   let service: ContactsService;
 
   const createDto: CreateContactDto = {
     name: 'Jane Doe',
-    email: 'jane.doe@example.com',
+    phone: '0905123456',
     message: 'Hi, do you have this jersey in size M?',
   };
 
@@ -169,7 +169,6 @@ describe('ContactsService', () => {
   describe('importContacts', () => {
     const legacy = {
       name: 'FC Karp team',
-      email: 'lead-84332566341@dreamkit.vn',
       phone: '84332566341',
       message: 'Số lượng dự kiến: 10 – 20 bộ',
       status: ContactStatus.Unread,
@@ -185,7 +184,7 @@ describe('ContactsService', () => {
       const sentAt = new Date('2026-11-13T11:12:17.368Z');
       expect(mockContactRepository.save).toHaveBeenCalledWith([
         expect.objectContaining({
-          email: legacy.email,
+          phone: legacy.phone,
           status: ContactStatus.Unread,
           createdAt: sentAt,
           updatedAt: sentAt,
@@ -197,7 +196,7 @@ describe('ContactsService', () => {
     it('skips a message already here, so a re-run adds nothing twice', async () => {
       mockContactRepository.find.mockResolvedValue([
         {
-          email: 'LEAD-84332566341@dreamkit.vn',
+          phone: '84332566341',
           createdAt: new Date(legacy.createdAt),
         },
       ]);

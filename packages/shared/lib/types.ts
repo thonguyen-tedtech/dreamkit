@@ -185,8 +185,10 @@ export interface OrderCustomizationDetail {
 export interface OrderLine {
   readonly productId: string;
   readonly productName: string;
-  /** Catalog product photo, when the referenced product is still populated. */
+  /** Product photo in the picked colour (else its cover), while the product exists. */
   readonly productImage?: string;
+  /** Colour the customer picked, when the order recorded one. */
+  readonly color?: string;
   readonly unitPrice: number;
   readonly customizationDetails: readonly OrderCustomizationDetail[];
   /** Derived client-side: unitPrice × the sum of every detail's quantity. */
@@ -271,8 +273,7 @@ export type ContactStatus = "unread" | "read";
 export interface Contact {
   readonly id: string;
   readonly name: string;
-  readonly email: string;
-  readonly phone?: string;
+  readonly phone: string;
   readonly message: string;
   readonly status: ContactStatus;
   readonly createdAt: string;

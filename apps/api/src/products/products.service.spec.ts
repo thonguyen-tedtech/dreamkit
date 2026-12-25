@@ -10,7 +10,7 @@ import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
 import { ProductsService } from './products.service';
 
-const PRODUCT_ID = '3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f';
+const PRODUCT_ID = '1234567890123456789';
 const OTHER_PRODUCT_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 
 const mockImageRepository = () => ({
@@ -160,7 +160,7 @@ describe('ProductsService', () => {
       await service.create(createDto);
 
       expect(mockRedisService.deleteByPrefix).toHaveBeenCalledWith(
-        'products:list:',
+        'products:v2:list:',
       );
     });
 
@@ -214,7 +214,7 @@ describe('ProductsService', () => {
       const result = await service.findAll({ page: 1, limit: 20 });
 
       expect(mockRedisService.getJson).toHaveBeenCalledWith(
-        'products:list:1:20',
+        'products:v2:list:1:20',
       );
       expect(mockProductRepository.findAndCount).not.toHaveBeenCalled();
       expect(result).toEqual(cached);
@@ -226,7 +226,7 @@ describe('ProductsService', () => {
       const result = await service.findAll({ page: 2, limit: 10 });
 
       expect(mockRedisService.setJson).toHaveBeenCalledWith(
-        'products:list:2:10',
+        'products:v2:list:2:10',
         result,
         300,
       );
@@ -344,10 +344,10 @@ describe('ProductsService', () => {
       await service.update(PRODUCT_ID, { price: 1 });
 
       expect(mockRedisService.deleteByPrefix).toHaveBeenCalledWith(
-        'products:list:',
+        'products:v2:list:',
       );
       expect(mockRedisService.del).toHaveBeenCalledWith(
-        `products:images:${PRODUCT_ID}`,
+        `products:v2:images:${PRODUCT_ID}`,
       );
     });
 
@@ -421,10 +421,10 @@ describe('ProductsService', () => {
       await service.remove(PRODUCT_ID);
 
       expect(mockRedisService.deleteByPrefix).toHaveBeenCalledWith(
-        'products:list:',
+        'products:v2:list:',
       );
       expect(mockRedisService.del).toHaveBeenCalledWith(
-        `products:images:${PRODUCT_ID}`,
+        `products:v2:images:${PRODUCT_ID}`,
       );
     });
   });
@@ -453,7 +453,7 @@ describe('ProductsService', () => {
       const result = await service.findImagesByProduct(PRODUCT_ID);
 
       expect(mockRedisService.getJson).toHaveBeenCalledWith(
-        `products:images:${PRODUCT_ID}`,
+        `products:v2:images:${PRODUCT_ID}`,
       );
       expect(mockProductImageRepository.find).not.toHaveBeenCalled();
       expect(result).toEqual(images);
@@ -465,7 +465,7 @@ describe('ProductsService', () => {
       await service.findImagesByProduct(PRODUCT_ID);
 
       expect(mockRedisService.setJson).toHaveBeenCalledWith(
-        `products:images:${PRODUCT_ID}`,
+        `products:v2:images:${PRODUCT_ID}`,
         images,
         300,
       );

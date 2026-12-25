@@ -7,11 +7,8 @@ export class Contact extends BaseEntity {
   @Column()
   name: string;
 
-  @Column()
-  email: string;
-
-  @Column({ type: 'varchar', nullable: true })
-  phone?: string | null;
+  @Column({ type: 'varchar' })
+  phone: string;
 
   @Column({ type: 'text' })
   message: string;

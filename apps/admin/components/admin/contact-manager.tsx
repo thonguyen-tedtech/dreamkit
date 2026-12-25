@@ -118,8 +118,9 @@ export function ContactManager() {
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted">
-                      {contact.email}
-                      {contact.phone ? ` · ${contact.phone}` : ""}
+                      <a href={`tel:${contact.phone}`} className="hover:text-foreground hover:underline">
+                        {contact.phone}
+                      </a>
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-3">

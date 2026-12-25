@@ -7,8 +7,8 @@ import {
   Param,
   Delete,
   Query,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ParseSnowflakePipe } from '../common/snowflake';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -63,7 +63,7 @@ export class DiscountCodesController {
   @ApiOperation({ summary: 'Get discount code by id (admin)' })
   @ApiOkResponse({ description: 'Discount code details' })
   @ApiNotFoundResponse({ description: 'Discount code not found' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ParseSnowflakePipe) id: string) {
     return this.discountCodesService.findOne(id);
   }
 
@@ -75,7 +75,7 @@ export class DiscountCodesController {
     description: 'Another discount code already uses this code',
   })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseSnowflakePipe) id: string,
     @Body() updateDiscountCodeDto: UpdateDiscountCodeDto,
   ) {
     return this.discountCodesService.update(id, updateDiscountCodeDto);
@@ -85,7 +85,7 @@ export class DiscountCodesController {
   @ApiOperation({ summary: 'Delete discount code (admin)' })
   @ApiNoContentResponse({ description: 'Discount code deleted' })
   @ApiNotFoundResponse({ description: 'Discount code not found' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  remove(@Param('id', ParseSnowflakePipe) id: string) {
     return this.discountCodesService.remove(id);
   }
 }

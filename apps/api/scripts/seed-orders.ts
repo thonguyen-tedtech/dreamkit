@@ -202,8 +202,7 @@ const FLOW: OrderStatus[] = [
   OrderStatus.DELIVERED,
 ];
 
-const orderId = (n: number) =>
-  `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+const orderId = (n: number) => `20000000000000000${String(n).padStart(2, '0')}`;
 const orderHash = (n: number) => `DK-90000-${String(n).padStart(5, '0')}`;
 
 /** Step timestamps the API would have stamped on the way to `status`. */

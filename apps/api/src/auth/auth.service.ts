@@ -10,6 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { UserRole } from '../common/enums/user-role.enum';
+import { isSnowflakeId } from '../common/snowflake';
 import { MailService } from '../mail/mail.service';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
@@ -201,7 +202,7 @@ export class AuthService {
         'Your sign-in expired. Enter your password again.',
       );
     }
-    if (payload.typ !== 'mfa') {
+    if (payload.typ !== 'mfa' || !isSnowflakeId(payload.sub)) {
       throw new UnauthorizedException('Invalid sign-in token');
     }
     return this.usersService.findEntityById(payload.sub);

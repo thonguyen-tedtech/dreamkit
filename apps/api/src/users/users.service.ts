@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { UserRole } from '../common/enums/user-role.enum';
+import { isSnowflakeId } from '../common/snowflake';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entities/user.entity';
@@ -121,7 +122,9 @@ export class UsersService {
   }
 
   async findEntityById(id: string): Promise<User> {
-    const user = await this.userRepository.findOneBy({ id });
+    const user = isSnowflakeId(id)
+      ? await this.userRepository.findOneBy({ id })
+      : null;
 
     if (!user) {
       throw new NotFoundException(`User with id "${id}" not found`);

@@ -20,8 +20,9 @@ type PositionedImageDto = { url: string; color: string; position?: number };
 type PositionedImage = ProductImage;
 type PositionedImageRepository = Repository<PositionedImage>;
 
-const PRODUCT_LIST_CACHE_PREFIX = 'products:list:';
-const PRODUCT_IMAGES_CACHE_PREFIX = 'products:images:';
+// v2: ids became Snowflake ids; entries cached under the old uuids are ignored.
+const PRODUCT_LIST_CACHE_PREFIX = 'products:v2:list:';
+const PRODUCT_IMAGES_CACHE_PREFIX = 'products:v2:images:';
 const DEFAULT_PRODUCT_CACHE_TTL_SECONDS = 300;
 
 @Injectable()

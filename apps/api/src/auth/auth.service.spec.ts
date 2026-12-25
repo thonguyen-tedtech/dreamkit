@@ -11,7 +11,7 @@ import { AuthService } from './auth.service';
 import { TotpService } from './totp/totp.service';
 
 const admin = {
-  id: 'u1',
+  id: '1000000000000000001',
   email: 'admin@dreamkit.vn',
   role: UserRole.Admin,
   isEmailVerified: true,
@@ -94,8 +94,13 @@ describe('AuthService two-step login', () => {
 
     const session = await service.completeTotpLogin(mfaToken, '123456');
 
-    expect(totp.verifyCode).toHaveBeenCalledWith('u1', '123456');
-    expect(jwt.verify<{ sub: string }>(session.accessToken).sub).toBe('u1');
+    expect(totp.verifyCode).toHaveBeenCalledWith(
+      '1000000000000000001',
+      '123456',
+    );
+    expect(jwt.verify<{ sub: string }>(session.accessToken).sub).toBe(
+      '1000000000000000001',
+    );
   });
 
   it('rejects a session token used as mfaToken', async () => {

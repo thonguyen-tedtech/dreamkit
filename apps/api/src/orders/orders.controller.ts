@@ -8,8 +8,8 @@ import {
   Param,
   Delete,
   UseGuards,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ParseSnowflakePipe } from '../common/snowflake';
 import {
   ApiBearerAuth,
   ApiCookieAuth,
@@ -97,7 +97,10 @@ export class OrdersController {
   @ApiNotFoundResponse({
     description: 'Not found, or belongs to a different account',
   })
-  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
+  findOne(
+    @Param('id', ParseSnowflakePipe) id: string,
+    @CurrentUser() user: User,
+  ) {
     return this.ordersService.findOne(id, user);
   }
 
@@ -108,7 +111,7 @@ export class OrdersController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseSnowflakePipe) id: string,
     @Body() updateOrderDto: UpdateOrderDto,
   ) {
     return this.ordersService.update(id, updateOrderDto);
@@ -120,7 +123,7 @@ export class OrdersController {
   @ApiNoContentResponse({ description: 'Order deleted' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid JWT' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  remove(@Param('id', ParseSnowflakePipe) id: string) {
     return this.ordersService.remove(id);
   }
 }

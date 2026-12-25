@@ -11,7 +11,7 @@ import { DiscountCodesService } from './discount-codes.service';
 import { CreateDiscountCodeDto } from './dto/create-discount-code.dto';
 import { DiscountCode } from './entities/discount-code.entity';
 
-const DISCOUNT_ID = '3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f';
+const DISCOUNT_ID = '1234567890123456789';
 
 describe('DiscountCodesService', () => {
   let service: DiscountCodesService;

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useStore } from "@dreamkit/shared/components/store/store-context";
-import { formatPrice } from "@dreamkit/shared/lib/products";
+import { COLOR_META, formatPrice } from "@dreamkit/shared/lib/products";
 import { Spinner } from "@dreamkit/shared/components/ui/spinner";
 import {
   ORDER_STATUS_LABELS,
@@ -11,7 +11,7 @@ import {
   PAYMENT_METHOD_LABELS,
   PRODUCT_DESIGN_MODE_LABELS,
 } from "@dreamkit/shared/lib/orders";
-import type { Order, OrderStatus } from "@dreamkit/shared/lib/types";
+import type { ColorKey, Order, OrderStatus } from "@dreamkit/shared/lib/types";
 import {
   EMPTY_ORDER_FILTERS,
   filterOrders,
@@ -483,6 +483,11 @@ function OrderRow({ order, onDelete }: OrderRowProps) {
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-foreground">
                       {line.productName}
+                      {line.color ? (
+                        <span className="ml-2 text-xs text-muted">
+                          · {COLOR_META[line.color as ColorKey]?.label ?? line.color}
+                        </span>
+                      ) : null}
                       {line.isPreOrder ? (
                         <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-accent px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-label text-accent-foreground">
                           Đặt trước

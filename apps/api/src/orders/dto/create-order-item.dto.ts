@@ -3,21 +3,32 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsUUID,
   IsOptional,
+  IsString,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { IsSnowflakeId } from '../../common/snowflake';
 import { CustomizationDetailDto } from './customization-detail.dto';
 
 export class CreateOrderItemDto {
   @ApiPropertyOptional({
-    example: '3f6c2a4e-8b1d-4c7a-9e2f-1a5b6c7d8e9f',
+    example: '1234567890123456789',
     description:
       'Required when productDesignMode is Standard. Must be omitted when productDesignMode is Custom.',
   })
   @IsOptional()
-  @IsUUID()
+  @IsSnowflakeId()
   productId?: string;
+
+  @ApiPropertyOptional({
+    example: 'blue',
+    description: "Colour picked, one of the product's colours.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  color?: string;
 
   @ApiProperty({ type: [CustomizationDetailDto] })
   @IsArray()

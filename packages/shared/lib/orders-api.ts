@@ -23,6 +23,10 @@ export interface ApiOrderProductRef {
 export interface ApiOrderItem {
   readonly product?: ApiOrderProductRef | string;
   readonly productName?: string;
+  /** Colour picked, a product colour key; null for lines that never had one. */
+  readonly color?: string | null;
+  /** The product's picture in that colour, else its cover (set by the API). */
+  readonly image?: string | null;
   readonly unitPrice: number;
   readonly customizationDetails: readonly OrderCustomizationDetail[];
   /** Fixed at time of purchase by the backend from the product's pre-order state then. */
@@ -60,13 +64,19 @@ export interface ApiOrder {
   readonly updatedAt?: string;
 }
 
+function lineImage(item: ApiOrderItem, product: ApiOrderProductRef | null): string | undefined {
+  const image = item.image ?? product?.image;
+  return image ? resolveProductImage(image) : undefined;
+}
+
 function mapOrderItem(item: ApiOrderItem): OrderLine {
   const product = typeof item.product === "string" ? null : (item.product ?? null);
   const totalQuantity = item.customizationDetails.reduce((sum, detail) => sum + detail.quantity, 0);
   return {
     productId: product?.id ?? (typeof item.product === "string" ? item.product : ""),
     productName: item.productName ?? product?.name ?? "Sản phẩm",
-    productImage: product?.image ? resolveProductImage(product.image) : undefined,
+    productImage: lineImage(item, product),
+    color: item.color ?? undefined,
     unitPrice: item.unitPrice,
     customizationDetails: item.customizationDetails,
     lineTotal: item.unitPrice * totalQuantity,
@@ -114,6 +124,8 @@ export function mapApiOrderToOrder(apiOrder: ApiOrder): Order {
 export interface CreateOrderItemInput {
   /** Catalog product reference; omitted for custom-design orders, which have no catalog product. */
   readonly productId?: string;
+  /** Colour the customer picked, one of the product's colours. */
+  readonly color?: string;
   readonly customizationDetails: readonly OrderCustomizationDetail[];
 }
 

@@ -1,12 +1,11 @@
-import {
-  CreateDateColumn,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { CreateDateColumn, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
-/** Shared uuid primary key + timestamps for every table. */
+/**
+ * Shared primary key + timestamps for every table. The key is a Snowflake id
+ * (bigint) that Postgres fills in with `snowflake_id()`; see common/snowflake.
+ */
 export abstract class BaseEntity {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryColumn({ type: 'bigint', default: () => 'snowflake_id()' })
   id: string;
 
   @CreateDateColumn({ type: 'timestamptz' })

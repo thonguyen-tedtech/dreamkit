@@ -6,8 +6,8 @@ import {
   Patch,
   Param,
   Delete,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import { ParseSnowflakePipe } from '../common/snowflake';
 import {
   ApiBearerAuth,
   ApiCookieAuth,
@@ -68,7 +68,7 @@ export class UsersController {
   @ApiOkResponse({ description: 'User profile' })
   @ApiNotFoundResponse({ description: 'User not found' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ParseSnowflakePipe) id: string) {
     return this.usersService.findOne(id);
   }
 
@@ -79,7 +79,7 @@ export class UsersController {
   @ApiNotFoundResponse({ description: 'User not found' })
   @ApiForbiddenResponse({ description: 'Admin role required or last admin' })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseSnowflakePipe) id: string,
     @Body() updateUserDto: UpdateUserDto,
   ) {
     return this.usersService.update(id, updateUserDto);
@@ -90,7 +90,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Delete user (admin)' })
   @ApiOkResponse({ description: 'User deleted' })
   @ApiForbiddenResponse({ description: 'Cannot delete last admin' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  remove(@Param('id', ParseSnowflakePipe) id: string) {
     return this.usersService.remove(id);
   }
 }

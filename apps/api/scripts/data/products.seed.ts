@@ -2,6 +2,7 @@ import { ProductType } from '../../src/common/enums/product-type.enum';
 
 export interface ProductSeedRecord {
   /** Stable uuid so re-running the seed upserts instead of duplicating. */
+  /** Fixed Snowflake id, so a re-run updates the same rows. */
   id: string;
   name: string;
   price: number;
@@ -16,7 +17,7 @@ export interface ProductSeedRecord {
 /** Catalog seed data from `product.example.js` (image paths relative to UPLOADS_BASE_URL). */
 export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
   {
-    id: '00000000-0000-4000-8000-000000000001',
+    id: '1000000000000000001',
     name: 'Set quần áo bóng đá Concept Da Nang Storm Green',
     price: 210_000,
     colors: ['green', 'black'],
@@ -26,7 +27,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    id: '00000000-0000-4000-8000-000000000002',
+    id: '1000000000000000002',
     name: 'Set quần áo bóng đá Concept Da Nang Storm Black',
     price: 210_000,
     colors: ['black', 'red', 'purple', 'yellow', 'blue'],
@@ -36,7 +37,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    id: '00000000-0000-4000-8000-000000000003',
+    id: '1000000000000000003',
     name: 'Set quần áo bóng đá Concept Da Nang Storm White',
     price: 220_000,
     colors: ['white', 'orange', 'gray', 'blue', 'green'],
@@ -46,7 +47,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    id: '00000000-0000-4000-8000-000000000004',
+    id: '1000000000000000004',
     name: 'Set quần áo bóng đá Concept Da Nang Storm Orange',
     price: 210_000,
     colors: ['orange', 'red', 'purple', 'blue'],
@@ -56,7 +57,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    id: '00000000-0000-4000-8000-000000000005',
+    id: '1000000000000000005',
     name: 'Set quần áo bóng đá Concept Da Nang Storm blue',
     price: 210_000,
     colors: ['blue'],
@@ -66,7 +67,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    id: '00000000-0000-4000-8000-000000000006',
+    id: '1000000000000000006',
     name: 'Set quần áo bóng đá Concept Danang Away',
     price: 210_000,
     colors: ['black', 'red', 'white', 'yellow', 'blue'],
@@ -76,7 +77,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-000000000007',
+    id: '1000000000000000007',
     name: 'Set quần áo bóng đá Concept GOAT 1',
     price: 220_000,
     colors: ['blue'],
@@ -86,7 +87,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-000000000008',
+    id: '1000000000000000008',
     name: 'Set quần áo bóng đá Concept Thailand',
     price: 210_000,
     colors: ['red', 'blue', 'white'],
@@ -96,7 +97,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-000000000009',
+    id: '1000000000000000009',
     name: 'Vietnam Jersey – Sắp xếp lại giang sơn',
     price: 365_000,
     colors: ['red', 'white', 'yellow'],
@@ -107,7 +108,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: true,
   },
   {
-    id: '00000000-0000-4000-8000-00000000000a',
+    id: '1000000000000000010',
     name: 'Set quần áo bóng đá – Concept An Giang',
     price: 220_000,
     colors: ['cream'],
@@ -117,7 +118,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-00000000000b',
+    id: '1000000000000000011',
     name: 'Set quần áo bóng đá Concept England',
     price: 210_000,
     colors: ['white'],
@@ -127,7 +128,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-00000000000c',
+    id: '1000000000000000012',
     name: 'Set quần áo bóng đá – Việt Nam Rừng Vàng Biển Bạc',
     price: 210_000,
     colors: ['black', 'red', 'gray', 'blue', 'green'],
@@ -137,7 +138,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-00000000000d',
+    id: '1000000000000000013',
     name: 'Set quần áo bóng đá Concept Brazil',
     price: 210_000,
     colors: ['orange', 'purple', 'white', 'yellow'],
@@ -147,7 +148,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-00000000000e',
+    id: '1000000000000000014',
     name: 'Set quần áo bóng đá Concept Tây Ban Nha',
     price: 210_000,
     colors: ['red'],
@@ -157,7 +158,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-00000000000f',
+    id: '1000000000000000015',
     name: 'Set quần áo bóng đá Concept GOAT',
     price: 210_000,
     colors: ['white'],
@@ -167,7 +168,7 @@ export const PRODUCT_SEED_DATA: ProductSeedRecord[] = [
     isNew: false,
   },
   {
-    id: '00000000-0000-4000-8000-000000000010',
+    id: '1000000000000000016',
     name: 'Set quần áo bóng đá Concept Argentina',
     price: 220_000,
     colors: ['blue'],
