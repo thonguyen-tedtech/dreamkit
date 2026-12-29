@@ -19,6 +19,8 @@ interface ModalProps {
   footer?: ReactNode;
   size?: "md" | "lg";
   className?: string;
+  /** Keep the title for screen readers only, when the body shows its own heading. */
+  hideTitle?: boolean;
 }
 
 const SIZE_CLASS = { md: "max-w-md", lg: "max-w-3xl" } as const;
@@ -43,6 +45,7 @@ export function Modal({
   footer,
   size = "md",
   className,
+  hideTitle = false,
 }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -139,7 +142,7 @@ export function Modal({
           </svg>
         </button>
 
-        <div className="shrink-0 px-6 pr-14 pt-6 sm:px-8 sm:pt-8">
+        <div className={hideTitle ? "sr-only" : "shrink-0 px-6 pr-14 pt-6 sm:px-8 sm:pt-8"}>
           <h2 id={titleId} className="font-display text-2xl text-foreground">
             {title}
           </h2>
